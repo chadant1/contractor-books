@@ -159,7 +159,7 @@ const fresh=()=>({v:2,accounts:DEF_ACCTS(),cats:DEF_CATS.map(([id,name,group,lin
 /* ---------- state ---------- */
 let S=fresh(),catMap=new Map(),loaded=false,demo=null;
 let view='review',sub='need',rsub='pl',year='',period='Y',q='',fA='',fU='',fC='',fT='',fF=false,shown=150;
-let sel=new Set(),modal=null,undo=null,confirmKey='',restoreData=null,deferredPrompt=null;
+let keepId=null,sel=new Set(),modal=null,undo=null,confirmKey='',restoreData=null,deferredPrompt=null;
 let lastSaved=null,saveErr=false;
 const refreshCats=()=>{catMap=new Map(S.cats.map(c=>[c.id,c]))};
 const cat=id=>catMap.get(id);
@@ -409,6 +409,7 @@ function decide(id,patch){
     if(t.use==='B'&&!t.cat){const r=findRule(t);t.cat=(r&&r.use==='B'&&r.cat)||(t.amt>0?'inc':'')}}
   if('cat' in patch)t.cat=patch.cat;
   t.auto=false;
+  keepId=t.use==='P'&&!t.cat&&!modal?t.id:null; // keep a Personal card on screen so a category can still be picked
   const n=learn(t,before);
   undo={txns:before,rules:rulesBefore};persist();render();refreshModal();
   if(isDone(t)&&!modal){const c=cat(t.cat);toast(`${USE[t.use]}${c?' · '+c.name:''}.${n?` Also sorted ${n} more from ${payeeOf(t.desc)}.`:''}`,true)}
@@ -511,12 +512,12 @@ function emptyState(){
 }
 function vReview(R){
   if(!S.txns.length)return emptyState();
-  const list=S.txns.filter(t=>inPeriod(t.d)&&(sub==='need'?!isDone(t):isDone(t)&&t.auto));
+  const list=S.txns.filter(t=>inPeriod(t.d)&&(sub==='need'?!isDone(t)||t.id===keepId:isDone(t)&&t.auto));
   let bar='';
   if(sub==='need')bar=S.accounts.filter(a=>a.kind==='personal').map(a=>{const n=list.filter(t=>t.a===a.id&&!(t.splits&&t.splits.length)).length;if(!n)return '';const k='bulkP:'+a.id;
     return `<button class="ghost sm" data-act="bulkP" data-a="${esc(a.id)}">${confirmKey===k?`Sure? Mark ${n} as Personal`:`Mark the other ${n} in ${esc(a.name)} as Personal`}</button>`}).join('');
   else if(list.length)bar=`<button class="ghost sm" data-act="confirmAuto">They all look right</button>`;
-  const tip=sub==='need'?'Pick Business, Personal or Transfer. Business items also need a category; personal categories are optional.':'Sorted by your rules or detected as transfers. Click a label to confirm or change it.';
+  const tip=sub==='need'?'Pick Business, Personal or Transfer. Business items need a category. For personal items a category is optional: pick one from the list that appears, or move on.':'Sorted by your rules or detected as transfers. Click a label to confirm or change it.';
   const body=list.length?`<div class="list">${list.slice(0,shown).map(card).join('')}</div>${more(list.length)}`
     :`<div class="box"><h2>${sub==='need'?`All caught up for ${periodLabel()}`:'Nothing auto-sorted to check'}</h2><p style="margin:0">${sub==='need'?'Every transaction in this period has a label.':'Anything sorted by your rules shows up here until you confirm it.'}</p>${sub==='need'?'<div class="row" style="margin-top:12px"><button class="primary" data-view="rep">See reports</button></div>':''}</div>`;
   return `<div class="subtabs"><button data-sub="need" class="${sub==='need'?'on':''}">Needs a decision<span class="cnt">${R.need}</span></button><button data-sub="auto" class="${sub==='auto'?'on':''}">Auto-sorted, check these<span class="cnt">${R.auto}</span></button></div>
@@ -619,6 +620,16 @@ function report(){
       sections:[{h:'Totals',cols:['Item','Count','Amount'],rows:S.cats.filter(c=>m.has(c.id)).map(c=>[c.name,m.get(c.id).n,M(m.get(c.id).v)])},
       {h:'Details',cols:['Date','Account','Payee','Item','Amount'],rows:o.sort((a,b)=>-byDate(a.t,b.t)).map(l=>[fmtLong(l.t.d),(acct(l.t.a)||{}).name||'',l.t.payee,cat(l.cat).name,M(-l.amt)])}]};
   }
+  if(rsub==='pmonth'){
+    const yl=linesIn(t=>t.d.startsWith(year)).filter(l=>l.use==='P'&&!(cat(l.cat)&&cat(l.cat).group==='other'));
+    const grid=new Map();for(const l of yl){const k=l.cat&&cat(l.cat)?l.cat:'_';if(!grid.has(k))grid.set(k,Array(12).fill(0));grid.get(k)[+l.t.d.slice(5,7)-1]-=l.amt}
+    const order=[...S.cats.filter(c=>c.group==='personal'&&grid.has(c.id)).map(c=>[c.id,c.name]),...(grid.has('_')?[['_','No category']]:[])];
+    const tot=Array(12).fill(0);order.forEach(([k])=>grid.get(k).forEach((v,i)=>tot[i]+=v));
+    const nm=tot.filter(v=>Math.abs(v)>.004).length||1,sum=a=>a.reduce((x,y)=>x+y,0);
+    return{title:'Personal spending by month',sub:year,wide:true,note:yl.length?'Money out is positive; refunds and deposits reduce a category. The average is over the months that have personal spending. Unsorted transactions are left out.':'No personal spending sorted yet for this year.',
+      sections:[{h:'',cols:['Category',...MONTHS,'Total','Monthly average'],rows:order.map(([k,n])=>{const a=grid.get(k);return[n,...a.map(Z),M(sum(a)),M(sum(a)/nm)]}),
+        foot:yl.length?['Total personal spending',...tot.map(Z),M(sum(tot)),M(sum(tot)/nm)]:null}]};
+  }
   const p=L.filter(l=>l.use==='P'&&!(cat(l.cat)&&cat(l.cat).group==='other'));const m=sumBy(p,l=>l.cat||'_',l=>-l.amt);
   return{title:'Personal spending',sub:title,note:'Money out is positive; refunds and deposits reduce a category.',sections:[{h:'',cols:['Category','Count','Amount'],
     rows:[...m.entries()].sort((a,b)=>b[1].v-a[1].v).map(([k,e])=>[k==='_'?'No category':(cat(k)||{}).name||'Removed category',e.n,M(e.v)]),foot:['Total','',M([...m.values()].reduce((s,e)=>s+e.v,0))].slice(0,3)}]};
@@ -634,7 +645,7 @@ function repHTML(r){
 }
 function vRep(){
   if(!S.txns.length)return emptyState();
-  const subs=[['pl','Profit & loss'],['month','By month'],['payee','Clients & vendors'],['tag','By tag'],['flag','Flagged'],['rec','Recurring'],['acct','For your accountant'],['pers','Personal spending']];
+  const subs=[['pl','Profit & loss'],['month','By month'],['payee','Clients & vendors'],['tag','By tag'],['flag','Flagged'],['rec','Recurring'],['acct','For your accountant'],['pers','Personal spending'],['pmonth','Personal by month']];
   return `<div class="subtabs">${subs.map(([k,l])=>`<button data-rsub="${k}" class="${rsub===k?'on':''}">${l}</button>`).join('')}</div>
   <div class="bar"><h2 style="margin:0 auto 0 0">${esc(report().title)} · ${esc(report().sub)}</h2><button class="ghost sm" data-act="repCSV">Download CSV</button><button class="ghost sm" data-act="print">Print or save as PDF</button><button class="primary sm" data-act="package">Accountant package</button></div>
   ${repHTML(report())}`;
