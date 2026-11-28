@@ -85,6 +85,8 @@ textarea{padding:10px 12px;min-height:70px;width:100%;resize:vertical}
 .tbl th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;padding:6px 8px;border-bottom:1.5px solid var(--line);white-space:nowrap}
 .tbl td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}.tbl .n{text-align:right;white-space:nowrap}
 .tbl tr.tot td{font-weight:800;border-top:2px solid var(--blk);border-bottom:0}
+.tbl tr.drill{cursor:pointer}.tbl tr.drill:hover td,.tbl tr.drill:focus td{background:var(--hov)}.tbl td.dcell{cursor:pointer}.tbl td.dcell:hover,.tbl td.dcell:focus{background:var(--em-bg);color:var(--em-d);text-decoration:underline}
+@media print{.tbl td.dcell{text-decoration:none}}
 .tbl input,.tbl select{min-height:38px;width:100%;font-size:15px}
 @media(min-width:601px){.tbl.rules{min-width:1000px}.tbl.rules td:first-child{min-width:220px}}
 .net{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;background:var(--blk);color:var(--blk-ink);border-radius:12px;padding:14px 18px;font-weight:800;font-size:20px;margin-bottom:16px}
@@ -94,7 +96,7 @@ textarea{padding:10px 12px;min-height:70px;width:100%;resize:vertical}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .tog{display:flex;gap:10px;align-items:center}
 .overlay{position:fixed;inset:0;background:rgb(0 0 0/.45);display:grid;place-items:center;padding:16px;z-index:10}.overlay[hidden]{display:none}
-.sheet{background:var(--bg);border-radius:16px;width:min(720px,100%);max-height:92vh;overflow:auto;padding:20px;display:grid;gap:14px}
+.sheet.wide{width:min(940px,100%)}.sheet{background:var(--bg);border-radius:16px;width:min(720px,100%);max-height:92vh;overflow:auto;padding:20px;display:grid;gap:14px}
 .sheet-h,.sheet-f{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .fld{display:grid;gap:4px;font-weight:600;font-size:14px}.fld>*:not(span){font-weight:400}
 .f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
@@ -129,7 +131,7 @@ textarea{padding:10px 12px;min-height:70px;width:100%;resize:vertical}
   <nav class="tabs" id="tabs"></nav>
   <main id="views"></main>
   <p class="small noprint" id="status" style="margin-top:24px"></p>
-  <p class="small noprint" style="margin-top:4px">App version 1.4 · Nov 28, 2026 · category search box</p>
+  <p class="small noprint" style="margin-top:4px">App version 1.5 · Nov 28, 2026 · clickable reports, Accounts report</p>
 </div>
 <div id="modal" class="overlay" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
 <input type="file" id="restoreFile" accept=".json,application/json" hidden>
@@ -420,7 +422,8 @@ function decide(id,patch){
     if(t.use==='B'&&!t.cat){const r=findRule(t);t.cat=(r&&r.use==='B'&&r.cat)||(t.amt>0?'inc':'')}}
   if('cat' in patch)t.cat=patch.cat;
   t.auto=false;
-  keepId=t.use==='P'&&!t.cat&&!modal?t.id:null; // keep a Personal card on screen so a category can still be picked
+  // Keep the card you're working on visible: a Personal card (category is optional), or any card you relabel in the Auto-sorted or Already sorted lists.
+  keepId=!modal&&((('use' in patch)&&view==='review'&&sub!=='need')||(t.use==='P'&&!t.cat))?t.id:null;
   const n=learn(t,before);
   undo={txns:before,rules:rulesBefore};persist();render();refreshModal();
   if(isDone(t)&&!modal){const c=cat(t.cat);toast(`${USE[t.use]}${c?' · '+c.name:''}.${n?` Also sorted ${n} more from ${payeeOf(t.desc)}.`:''}`,true)}
@@ -523,15 +526,15 @@ function emptyState(){
 }
 function vReview(R){
   if(!S.txns.length)return emptyState();
-  const list=S.txns.filter(t=>inPeriod(t.d)&&(sub==='need'?!isDone(t)||t.id===keepId:isDone(t)&&t.auto));
+  const list=S.txns.filter(t=>inPeriod(t.d)&&(t.id===keepId||(sub==='need'?!isDone(t):sub==='auto'?isDone(t)&&t.auto:isDone(t)&&!t.auto)));
   let bar='';
   if(sub==='need')bar=S.accounts.filter(a=>a.kind==='personal').map(a=>{const n=list.filter(t=>t.a===a.id&&!(t.splits&&t.splits.length)).length;if(!n)return '';const k='bulkP:'+a.id;
     return `<button class="ghost sm" data-act="bulkP" data-a="${esc(a.id)}">${confirmKey===k?`Sure? Mark ${n} as Personal`:`Mark the other ${n} in ${esc(a.name)} as Personal`}</button>`}).join('');
   else if(list.length)bar=`<button class="ghost sm" data-act="confirmAuto">They all look right</button>`;
-  const tip=sub==='need'?'Pick Business, Personal or Transfer and the category box opens: type a few letters, then press Enter (or click a category). Nothing is saved until you do. Personal categories are optional: Esc skips. Keyboard: Tab to a card, then B, P or T to label it, F to flag, D for details, ↓ and ↑ to move between cards.':'Sorted by your rules or detected as transfers. Click a label to confirm or change it.';
+  const tip=sub==='need'?'Pick Business, Personal or Transfer and the category box opens: type a few letters, then press Enter (or click a category). Nothing is saved until you do. Personal categories are optional: Esc skips. Keyboard: Tab to a card, then B, P or T to label it, F to flag, D for details, ↓ and ↑ to move between cards.':sub==='auto'?'Sorted by your rules or detected as transfers. Change the label or category if it’s wrong; the card stays here until you pick its category or move on. “They all look right” confirms the rest.':'Everything you’ve already sorted in this period. Change anything here; the card stays put while you work on it. You can also check sorted items from Reports by clicking any row or amount.';
   const body=list.length?`<div class="list">${list.slice(0,shown).map(card).join('')}</div>${more(list.length)}`
-    :`<div class="box"><h2>${sub==='need'?`All caught up for ${periodLabel()}`:'Nothing auto-sorted to check'}</h2><p style="margin:0">${sub==='need'?'Every transaction in this period has a label.':'Anything sorted by your rules shows up here until you confirm it.'}</p>${sub==='need'?'<div class="row" style="margin-top:12px"><button class="primary" data-view="rep">See reports</button></div>':''}</div>`;
-  return `<div class="subtabs"><button data-sub="need" class="${sub==='need'?'on':''}">Needs a decision<span class="cnt">${R.need}</span></button><button data-sub="auto" class="${sub==='auto'?'on':''}">Auto-sorted, check these<span class="cnt">${R.auto}</span></button></div>
+    :`<div class="box"><h2>${sub==='need'?`All caught up for ${periodLabel()}`:sub==='auto'?'Nothing auto-sorted to check':'Nothing sorted yet'}</h2><p style="margin:0">${sub==='need'?'Every transaction in this period has a label.':sub==='auto'?'Anything sorted by your rules shows up here until you confirm it.':'Sorted transactions show up here.'}</p>${sub==='need'?'<div class="row" style="margin-top:12px"><button class="primary" data-view="rep">See reports</button></div>':''}</div>`;
+  return `<div class="subtabs"><button data-sub="need" class="${sub==='need'?'on':''}">Needs a decision<span class="cnt">${R.need}</span></button><button data-sub="auto" class="${sub==='auto'?'on':''}">Auto-sorted, check these<span class="cnt">${R.auto}</span></button><button data-sub="done" class="${sub==='done'?'on':''}">Already sorted<span class="cnt" style="background:var(--em-bg);color:var(--em-d)">${R.n-R.need-R.auto}</span></button></div>
   <p class="small" style="margin:0 0 10px">${tip}</p>${bar?`<div class="bar">${bar}</div>`:''}${body}`;
 }
 function txFiltered(){
@@ -572,6 +575,36 @@ function vTx(){
 const M=v=>({m:v});
 const Z=v=>Math.abs(v)>.004?M(v):'';
 function linesIn(pred){const out=[];for(const t of S.txns){if(!pred(t)||!isDone(t))continue;for(const l of lines(t))out.push(l)}return out}
+/* ---------- reports: click any row or amount to see (and change) the transactions behind it ---------- */
+const D=(row,spec,cells)=>{if(spec)row.dr=spec;if(cells)row.drc=cells;return row};
+const mm=i=>String(i+1).padStart(2,'0');
+const monthCells=(base,extra)=>{const o={};for(let i=0;i<12;i++)o[i+1]={...base,month:mm(i)};o[13]=base;if(extra)o[14]=base;return o};
+function lineMatch(spec,l){
+  const c=cat(l.cat);
+  if(spec.use&&l.use!==spec.use)return false;
+  if(spec.cat!==undefined){if(spec.cat==='_'){if(c)return false}else if(l.cat!==spec.cat)return false}
+  if(spec.group&&!(c&&c.group===spec.group))return false;
+  if(spec.notGroup&&c&&c.group===spec.notGroup)return false;
+  if(spec.bizPL&&!(c&&(c.group==='income'||c.group==='expense')))return false;
+  if(spec.dir&&(spec.dir==='in'?!(l.amt>0):!(l.amt<0)))return false;
+  return true;
+}
+const lineSpec=s=>!!(s.use||s.cat!==undefined||s.group||s.notGroup||s.bizPL||(s.dir&&!s.unsorted));
+function txMatch(spec,t){
+  if(spec.ids)return spec.ids.includes(t.id);
+  if(spec.rec)return recOf.get(t.id)===spec.rec;
+  if(!(spec.year?t.d.startsWith(spec.year):inPeriod(t.d)))return false;
+  if(spec.month&&t.d.slice(5,7)!==spec.month)return false;
+  if(spec.a&&t.a!==spec.a)return false;
+  if(spec.flag&&!t.flag)return false;
+  if(spec.amtDir&&!(spec.amtDir==='in'?t.amt>0:t.amt<0))return false;
+  if(spec.tag&&!(t.tags||[]).includes(spec.tag))return false;
+  if(spec.payee&&(t.payee||t.desc)!==spec.payee)return false;
+  if(spec.unsorted)return !isDone(t)&&(!spec.dir||(spec.dir==='in'?t.amt>0:t.amt<0));
+  if(lineSpec(spec))return isDone(t)&&lines(t).some(l=>lineMatch(spec,l));
+  return true;
+}
+function specTotal(spec,list){let s=0;for(const t of list){if(!txMatch(spec,t))continue;if(spec.unsorted||spec.ids||spec.rec||!lineSpec(spec))s+=t.amt;else for(const l of lines(t))if(lineMatch(spec,l))s+=l.amt}return s}
 function report(){
   const per=t=>inPeriod(t.d),L=linesIn(per),title=periodLabel();
   const sumBy=(arr,key,val)=>{const m=new Map();for(const x of arr){const k=key(x);const e=m.get(k)||{n:0,v:0,items:[]};e.n++;e.v+=val(x);e.items.push(x);m.set(k,e)}return m};
@@ -580,20 +613,32 @@ function report(){
   if(rsub==='pl'){
     const biz=L.filter(l=>l.use==='B'&&cat(l.cat));
     const inc=sumBy(biz.filter(l=>cat(l.cat).group==='income'),l=>l.cat,l=>l.amt),exp=sumBy(biz.filter(l=>cat(l.cat).group==='expense'),l=>l.cat,l=>-l.amt);
-    const rows=(m)=>S.cats.filter(c=>m.has(c.id)).map(c=>[c.name,c.line,m.get(c.id).n,M(m.get(c.id).v)]);
+    const rows=(m)=>S.cats.filter(c=>m.has(c.id)).map(c=>D([c.name,c.line,m.get(c.id).n,M(m.get(c.id).v)],{use:'B',cat:c.id}));
     const ti=[...inc.values()].reduce((s,e)=>s+e.v,0),te=[...exp.values()].reduce((s,e)=>s+e.v,0);
-    return{title:'Profit & loss',sub:title,note,sections:[{h:'Income',cols:['Category','Tax line (reference)','Count','Amount'],rows:rows(inc),foot:['Total income','','',M(ti)]},
-      {h:'Expenses (full amounts)',cols:['Category','Tax line (reference)','Count','Amount'],rows:rows(exp),foot:['Total expenses','','',M(te)]}],net:['Income minus expenses',ti-te]};
+    return{title:'Profit & loss',sub:title,note,need,sections:[{h:'Income',cols:['Category','Tax line (reference)','Count','Amount'],rows:rows(inc),foot:D(['Total income','','',M(ti)],{use:'B',group:'income'})},
+      {h:'Expenses (full amounts)',cols:['Category','Tax line (reference)','Count','Amount'],rows:rows(exp),foot:D(['Total expenses','','',M(te)],{use:'B',group:'expense'})}],net:['Income minus expenses',ti-te]};
+  }
+  if(rsub==='bank'){
+    const T=S.txns.filter(per),A=S.accounts,val=sp=>specTotal(sp,T),cols=['',...A.map(a=>a.name),'All accounts'];
+    const kinds=[['Business money in',{use:'B',dir:'in'}],['Business money out',{use:'B',dir:'out'}],['Personal money in',{use:'P',dir:'in'}],['Personal money out',{use:'P',dir:'out'}],
+      ['Transfers in',{use:'T',dir:'in'}],['Transfers out',{use:'T',dir:'out'}],['Not sorted yet (in)',{unsorted:true,dir:'in'}],['Not sorted yet (out)',{unsorted:true,dir:'out'}]];
+    const rows=kinds.map(([lab,sp])=>{const r=[lab],cells={};[...A.map(a=>({...sp,a:a.id})),sp].forEach((s,i)=>{const v=val(s);r.push(Z(sp.dir==='out'?-v:v));cells[i+1]=s});return D(r,null,cells)}).filter(r=>r.slice(1).some(x=>x!==''));
+    const fc={},foot=['Net change (in minus out)',...A.map((a,i)=>{fc[i+1]={a:a.id};return M(T.filter(t=>t.a===a.id).reduce((s,t)=>s+t.amt,0))}),M(T.reduce((s,t)=>s+t.amt,0))];fc[A.length+1]={};
+    const sum=[['Business',{use:'B'}],['Personal',{use:'P'}],['Transfers',{use:'T'}],['Not sorted yet',{unsorted:true}]].map(([lab,sp])=>{const i=val({...sp,dir:'in'}),o=-val({...sp,dir:'out'});
+      return D([lab,M(i),M(o),M(i-o)],null,{1:{...sp,dir:'in'},2:{...sp,dir:'out'},3:sp})}).filter(r=>r[1].m||r[2].m);
+    const ai=T.filter(t=>t.amt>0).reduce((s,t)=>s+t.amt,0),ao=-T.filter(t=>t.amt<0).reduce((s,t)=>s+t.amt,0);
+    return{title:'Accounts',sub:title,wide:true,note:'Every transaction is counted once, by its label, in the account it came from. Personal purchases made from the business account show as “Personal money out” in that account’s column. Net change should match how much each Chase balance went up or down over the period.',
+      sections:[{h:'By account',cols,rows,foot:D(foot,null,fc)},{h:'Business and personal, all accounts combined',cols:['','Money in','Money out','Net'],rows:sum,foot:D(['All money',M(ai),M(ao),M(ai-ao)],null,{1:{amtDir:'in'},2:{amtDir:'out'},3:{}})}]};
   }
   if(rsub==='month'){
     const yl=linesIn(t=>t.d.startsWith(year)).filter(l=>l.use==='B'&&cat(l.cat)&&cat(l.cat).group!=='other');
     const grid=new Map();for(const l of yl){const c=cat(l.cat);const k=c.id;if(!grid.has(k))grid.set(k,Array(12).fill(0));grid.get(k)[+l.t.d.slice(5,7)-1]+=c.group==='income'?l.amt:-l.amt}
-    const mk=g=>S.cats.filter(c=>c.group===g&&grid.has(c.id)).map(c=>{const a=grid.get(c.id);return[c.name,...a.map(Z),M(a.reduce((s,x)=>s+x,0))]});
+    const mk=g=>S.cats.filter(c=>c.group===g&&grid.has(c.id)).map(c=>{const a=grid.get(c.id),sp={use:'B',cat:c.id,year};return D([c.name,...a.map(Z),M(a.reduce((s,x)=>s+x,0))],sp,monthCells(sp))});
     const tot=g=>{const a=Array(12).fill(0);S.cats.filter(c=>c.group===g&&grid.has(c.id)).forEach(c=>grid.get(c.id).forEach((v,i)=>a[i]+=v));return a};
-    const ti=tot('income'),te=tot('expense'),cols=['Category',...MONTHS,'Total'];
-    return{title:'Business income & expenses by month',sub:year,note:'',wide:true,sections:[{h:'Income',cols,rows:mk('income'),foot:['Total income',...ti.map(Z),M(ti.reduce((s,x)=>s+x,0))]},
-      {h:'Expenses',cols,rows:mk('expense'),foot:['Total expenses',...te.map(Z),M(te.reduce((s,x)=>s+x,0))]},
-      {h:'Net',cols,rows:[],foot:['Income minus expenses',...ti.map((v,i)=>M(v-te[i])),M(ti.reduce((s,x)=>s+x,0)-te.reduce((s,x)=>s+x,0))]}]};
+    const ti=tot('income'),te=tot('expense'),cols=['Category',...MONTHS,'Total'],si={use:'B',group:'income',year},se={use:'B',group:'expense',year},sn={use:'B',bizPL:true,year};
+    return{title:'Business income & expenses by month',sub:year,note:'',wide:true,sections:[{h:'Income',cols,rows:mk('income'),foot:D(['Total income',...ti.map(Z),M(ti.reduce((s,x)=>s+x,0))],si,monthCells(si))},
+      {h:'Expenses',cols,rows:mk('expense'),foot:D(['Total expenses',...te.map(Z),M(te.reduce((s,x)=>s+x,0))],se,monthCells(se))},
+      {h:'Net',cols,rows:[],foot:D(['Income minus expenses',...ti.map((v,i)=>M(v-te[i])),M(ti.reduce((s,x)=>s+x,0)-te.reduce((s,x)=>s+x,0))],sn,monthCells(sn))}]};
   }
   if(rsub==='payee'){
     const biz=L.filter(l=>l.use==='B'&&cat(l.cat));
@@ -601,23 +646,23 @@ function report(){
     const top=e=>{const m=sumBy(e.items,l=>l.cat,l=>-l.amt);let b=null;for(const [k,v] of m)if(!b||v.v>b[1])b=[k,v.v];return b?(cat(b[0])||{}).name||'':''};
     const srt=m=>[...m.entries()].sort((a,b)=>b[1].v-a[1].v);
     return{title:'Clients & vendors',sub:title,note:'Rename payees in a transaction’s details, or with a rule, to group them together.',sections:[
-      {h:'Clients (business income)',cols:['Payee','Count','Amount'],rows:srt(cl).map(([k,e])=>[k,e.n,M(e.v)])},
-      {h:'Vendors (business expenses)',cols:['Payee','Count','Main category','Amount'],rows:srt(ve).map(([k,e])=>[k,e.n,top(e),M(e.v)])}]};
+      {h:'Clients (business income)',cols:['Payee','Count','Amount'],rows:srt(cl).map(([k,e])=>D([k,e.n,M(e.v)],{use:'B',group:'income',payee:k}))},
+      {h:'Vendors (business expenses)',cols:['Payee','Count','Main category','Amount'],rows:srt(ve).map(([k,e])=>D([k,e.n,top(e),M(e.v)],{use:'B',group:'expense',payee:k}))}]};
   }
   if(rsub==='tag'){
     const m=new Map();for(const l of L)for(const g of (l.t.tags||[])){const e=m.get(g)||{n:0,i:0,o:0};e.n++;if(l.amt>0)e.i+=l.amt;else e.o-=l.amt;m.set(g,e)}
-    return{title:'By tag',sub:title,note:m.size?'':'No tags yet. Add tags in a transaction’s details, in bulk on the Transactions tab, or with a rule.',sections:[{h:'Tags',cols:['Tag','Count','Money in','Money out'],rows:[...m.entries()].sort().map(([g,e])=>['#'+g,e.n,M(e.i),M(e.o)])}]};
+    return{title:'By tag',sub:title,note:m.size?'':'No tags yet. Add tags in a transaction’s details, in bulk on the Transactions tab, or with a rule.',sections:[{h:'Tags',cols:['Tag','Count','Money in','Money out'],rows:[...m.entries()].sort().map(([g,e])=>D(['#'+g,e.n,M(e.i),M(e.o)],{tag:g}))}]};
   }
   if(rsub==='flag'){
     const f=S.txns.filter(t=>per(t)&&t.flag).sort((a,b)=>-byDate(a,b));
     return{title:'Flagged for my accountant',sub:title,note:f.length?'':'Nothing flagged. Use “Flag for accountant” on any transaction.',sections:[{h:'',cols:['Date','Account','Payee','Description','Label & category','Question / note','Amount'],
-      rows:f.map(t=>[fmtLong(t.d),(acct(t.a)||{}).name||'',t.payee,t.desc,lines(t).map(l=>(USE[l.use]||'Not sorted')+(cat(l.cat)?' · '+cat(l.cat).name:'')).join('; '),t.flagNote||t.memo,M(t.amt)])}]};
+      rows:f.map(t=>D([fmtLong(t.d),(acct(t.a)||{}).name||'',t.payee,t.desc,lines(t).map(l=>(USE[l.use]||'Not sorted')+(cat(l.cat)?' · '+cat(l.cat).name:'')).join('; '),t.flagNote||t.memo,M(t.amt)],{flag:true,title:'Flagged for my accountant'}))}]};
   }
   if(rsub==='rec'){
     const all=[...REC.values()],today=iso(new Date());
     const row=i=>{const t=i.last,c=lines(t).map(l=>cat(l.cat)).filter(Boolean)[0],lab=t.splits&&t.splits.length?'Split':USE[t.use]||'Not sorted';
       const notes=[i.overdue?`Not seen since ${fmtLong(t.d)}. Cancelled?`:'',i.price?`Price changed from ${money(i.price[0])} to ${money(i.price[1])}`:'',i.manual?'Set by you':''].filter(Boolean).join(' · ');
-      return[i.payee,(acct(i.a)||{}).name||'',FREQ[i.freq].label,M(i.usual),fmtLong(t.d),i.overdue?'':fmtLong(i.next),lab+(c?' · '+c.name:''),M(i.yearly),notes]};
+      return D([i.payee,(acct(i.a)||{}).name||'',FREQ[i.freq].label,M(i.usual),fmtLong(t.d),i.overdue?'':fmtLong(i.next),lab+(c?' · '+c.name:''),M(i.yearly),notes],{rec:i.key})};
     const cols=['Payee','Account','Repeats','Usual amount','Last','Next expected','Label','Per year','Notes'];
     const out=all.filter(i=>i.sign<0).sort((a,b)=>b.yearly-a.yearly),isB=i=>lines(i.last).some(l=>l.use==='B');
     const biz=out.filter(isB),pers=out.filter(i=>!isB(i)),inc=all.filter(i=>i.sign>0).sort((a,b)=>b.yearly-a.yearly);
@@ -629,38 +674,61 @@ function report(){
   if(rsub==='acct'){
     const o=L.filter(l=>cat(l.cat)&&cat(l.cat).group==='other');const m=sumBy(o,l=>l.cat,l=>-l.amt);
     return{title:'For your accountant',sub:title,note:o.length?'Estimated tax payments, health insurance and retirement contributions, from any account.':'Nothing here yet. Use the “For your accountant” categories for estimated taxes, health insurance and retirement.',
-      sections:[{h:'Totals',cols:['Item','Count','Amount'],rows:S.cats.filter(c=>m.has(c.id)).map(c=>[c.name,m.get(c.id).n,M(m.get(c.id).v)])},
-      {h:'Details',cols:['Date','Account','Payee','Item','Amount'],rows:o.sort((a,b)=>-byDate(a.t,b.t)).map(l=>[fmtLong(l.t.d),(acct(l.t.a)||{}).name||'',l.t.payee,cat(l.cat).name,M(-l.amt)])}]};
+      sections:[{h:'Totals',cols:['Item','Count','Amount'],rows:S.cats.filter(c=>m.has(c.id)).map(c=>D([c.name,m.get(c.id).n,M(m.get(c.id).v)],{cat:c.id}))},
+      {h:'Details',cols:['Date','Account','Payee','Item','Amount'],rows:o.sort((a,b)=>-byDate(a.t,b.t)).map(l=>D([fmtLong(l.t.d),(acct(l.t.a)||{}).name||'',l.t.payee,cat(l.cat).name,M(-l.amt)],{group:'other',title:'For your accountant'}))}]};
   }
   if(rsub==='pmonth'){
     const yl=linesIn(t=>t.d.startsWith(year)).filter(l=>l.use==='P'&&!(cat(l.cat)&&cat(l.cat).group==='other'));
     const grid=new Map();for(const l of yl){const k=l.cat&&cat(l.cat)?l.cat:'_';if(!grid.has(k))grid.set(k,Array(12).fill(0));grid.get(k)[+l.t.d.slice(5,7)-1]-=l.amt}
     const order=[...S.cats.filter(c=>c.group==='personal'&&grid.has(c.id)).map(c=>[c.id,c.name]),...(grid.has('_')?[['_','No category']]:[])];
     const tot=Array(12).fill(0);order.forEach(([k])=>grid.get(k).forEach((v,i)=>tot[i]+=v));
-    const nm=tot.filter(v=>Math.abs(v)>.004).length||1,sum=a=>a.reduce((x,y)=>x+y,0);
+    const nm=tot.filter(v=>Math.abs(v)>.004).length||1,sum=a=>a.reduce((x,y)=>x+y,0),st={use:'P',notGroup:'other',year};
     return{title:'Personal spending by month',sub:year,wide:true,note:yl.length?'Money out is positive; refunds and deposits reduce a category. The average is over the months that have personal spending. Unsorted transactions are left out.':'No personal spending sorted yet for this year.',
-      sections:[{h:'',cols:['Category',...MONTHS,'Total','Monthly average'],rows:order.map(([k,n])=>{const a=grid.get(k);return[n,...a.map(Z),M(sum(a)),M(sum(a)/nm)]}),
-        foot:yl.length?['Total personal spending',...tot.map(Z),M(sum(tot)),M(sum(tot)/nm)]:null}]};
+      sections:[{h:'',cols:['Category',...MONTHS,'Total','Monthly average'],rows:order.map(([k,n])=>{const a=grid.get(k),sp={...st,cat:k};return D([n,...a.map(Z),M(sum(a)),M(sum(a)/nm)],sp,monthCells(sp,true))}),
+        foot:yl.length?D(['Total personal spending',...tot.map(Z),M(sum(tot)),M(sum(tot)/nm)],st,monthCells(st,true)):null}]};
   }
   const p=L.filter(l=>l.use==='P'&&!(cat(l.cat)&&cat(l.cat).group==='other'));const m=sumBy(p,l=>l.cat||'_',l=>-l.amt);
   return{title:'Personal spending',sub:title,note:'Money out is positive; refunds and deposits reduce a category.',sections:[{h:'',cols:['Category','Count','Amount'],
-    rows:[...m.entries()].sort((a,b)=>b[1].v-a[1].v).map(([k,e])=>[k==='_'?'No category':(cat(k)||{}).name||'Removed category',e.n,M(e.v)]),foot:['Total','',M([...m.values()].reduce((s,e)=>s+e.v,0))].slice(0,3)}]};
+    rows:[...m.entries()].sort((a,b)=>b[1].v-a[1].v).map(([k,e])=>D([k==='_'?'No category':(cat(k)||{}).name||'Removed category',e.n,M(e.v)],{use:'P',notGroup:'other',cat:k==='_'||!cat(k)?'_':k})),
+    foot:D(['Total','',M([...m.values()].reduce((s,e)=>s+e.v,0))],{use:'P',notGroup:'other'})}]};
 }
 const cellH=v=>v&&typeof v==='object'?money(v.m):esc(v);
 const isNum=v=>typeof v==='number'||(v&&typeof v==='object');
+let lastRep=null;
 function repHTML(r){
-  return `<div class="print-h"><h2>Contractor Books · ${esc(r.title)} · ${esc(r.sub)}</h2></div>${r.note?`<p class="small">${esc(r.note)}</p>`:''}
-  ${r.sections.map(s=>`<div class="card">${s.h?`<h2>${esc(s.h)}</h2>`:''}${s.rows.length||s.foot?`<div class="scroll"><table class="tbl${r.wide?'':' stack'}"><thead><tr>${s.cols.map((c,i)=>`<th${i&&(r.wide||isNum((s.rows[0]||s.foot||[])[i]))?' class="n"':''}>${esc(c)}</th>`).join('')}</tr></thead><tbody>
-  ${s.rows.map(row=>`<tr>${row.map((v,j)=>`<td${isNum(v)||(r.wide&&j)?' class="n"':''}>${cellH(v)}</td>`).join('')}</tr>`).join('')}
-  ${s.foot?`<tr class="tot">${s.foot.map((v,j)=>`<td${isNum(v)||(r.wide&&j)?' class="n"':''}>${cellH(v)}</td>`).join('')}</tr>`:''}</tbody></table></div>`:'<p class="small" style="margin:0">None.</p>'}</div>`).join('')}
+  lastRep=r;
+  const td=(v,j,dc)=>{const cls=[isNum(v)||(r.wide&&j)?'n':'',dc?'dcell':''].filter(Boolean).join(' ');return `<td${cls?` class="${cls}"`:''}${dc?` data-drc="${dc}" tabindex="0" title="See these transactions"`:''}>${cellH(v)}</td>`};
+  const tr=(row,si,ri,tot)=>{const dc=j=>row.drc&&row.drc[j]&&row[j]!==''?`${si}:${ri}:${j}`:'';
+    const cls=[tot?'tot':'',row.dr?'drill':''].filter(Boolean).join(' ');
+    return `<tr${cls?` class="${cls}"`:''}${row.dr?` data-dr="${si}:${ri}" tabindex="0"`:''}>${row.map((v,j)=>td(v,j,dc(j))).join('')}</tr>`};
+  const anyDrill=r.sections.some(s=>s.rows.some(x=>x.dr||x.drc)||(s.foot&&(s.foot.dr||s.foot.drc)));
+  return `<div class="print-h"><h2>Contractor Books · ${esc(r.title)} · ${esc(r.sub)}</h2></div>${r.note?`<p class="small">${esc(r.note)}${r.need?` <button class="link noprint" data-act="drillNeed">See them</button>`:''}</p>`:''}
+  ${anyDrill?'<p class="small noprint" style="margin-top:0">Click any row or amount to see the transactions behind it, and change them if something’s wrong.</p>':''}
+  ${r.sections.map((s,si)=>`<div class="card">${s.h?`<h2>${esc(s.h)}</h2>`:''}${s.rows.length||s.foot?`<div class="scroll"><table class="tbl${r.wide?'':' stack'}"><thead><tr>${s.cols.map((c,i)=>`<th${i&&(r.wide||isNum((s.rows[0]||s.foot||[])[i]))?' class="n"':''}>${esc(c)}</th>`).join('')}</tr></thead><tbody>
+  ${s.rows.map((row,ri)=>tr(row,si,ri,false)).join('')}
+  ${s.foot?tr(s.foot,si,'f',true):''}</tbody></table></div>`:'<p class="small" style="margin:0">None.</p>'}</div>`).join('')}
   ${r.net?`<div class="net"><span>${esc(r.net[0])}</span><span>${money(r.net[1])}</span></div>`:''}`;
+}
+function openDrill(spec,title){
+  const ids=S.txns.filter(t=>txMatch(spec,t)).sort(byDate).map(t=>t.id);
+  if(!ids.length){toast('No transactions behind this number.');return}
+  openModal({kind:'drill',spec,title,ids,shown:100,total:specTotal(spec,ids.map(byId))});
+}
+function drillFrom(el){
+  if(!lastRep)return;const [si,ri,j]=(el.dataset.drc||el.dataset.dr).split(':');const s=lastRep.sections[+si];if(!s)return;
+  const row=ri==='f'?s.foot:s.rows[+ri];if(!row)return;
+  const spec=el.dataset.drc?row.drc[+j]:row.dr;if(!spec)return;
+  const label=spec.title||String(row[0]&&typeof row[0]!=='object'?row[0]:s.h||lastRep.title);
+  const col=el.dataset.drc&&+j>0?s.cols[+j]:'';
+  openDrill(spec,[label,col,spec.year?year:spec.rec?'':lastRep.sub].filter(Boolean).join(' · '));
 }
 function vRep(){
   if(!S.txns.length)return emptyState();
-  const subs=[['pl','Profit & loss'],['month','By month'],['payee','Clients & vendors'],['tag','By tag'],['flag','Flagged'],['rec','Recurring'],['acct','For your accountant'],['pers','Personal spending'],['pmonth','Personal by month']];
+  const subs=[['pl','Profit & loss'],['bank','Accounts'],['month','By month'],['payee','Clients & vendors'],['tag','By tag'],['flag','Flagged'],['rec','Recurring'],['acct','For your accountant'],['pers','Personal spending'],['pmonth','Personal by month']];
+  const r=report();
   return `<div class="subtabs">${subs.map(([k,l])=>`<button data-rsub="${k}" class="${rsub===k?'on':''}">${l}</button>`).join('')}</div>
-  <div class="bar"><h2 style="margin:0 auto 0 0">${esc(report().title)} · ${esc(report().sub)}</h2><button class="ghost sm" data-act="repCSV">Download CSV</button><button class="ghost sm" data-act="print">Print or save as PDF</button><button class="primary sm" data-act="package">Accountant package</button></div>
-  ${repHTML(report())}`;
+  <div class="bar"><h2 style="margin:0 auto 0 0">${esc(r.title)} · ${esc(r.sub)}</h2><button class="ghost sm" data-act="repCSV">Download CSV</button><button class="ghost sm" data-act="print">Print or save as PDF</button><button class="primary sm" data-act="package">Accountant package</button></div>
+  ${repHTML(r)}`;
 }
 
 /* ---------- rules & settings ---------- */
@@ -697,9 +765,11 @@ function vSet(){
 }
 
 /* ---------- modals ---------- */
-function openModal(m){modal=m;renderModal();$('#modal').hidden=false;const f=$('#sheet').querySelector('input:not([type=checkbox]):not([type=file]),select,button.primary');if(f)f.focus()}
-function closeModal(){modal=null;$('#modal').hidden=true;$('#sheet').innerHTML='';delete $('#sheet').dataset.id}
-function refreshModal(){if(modal&&modal.kind==='edit'){if(byId(modal.id))renderModal();else closeModal()}}
+function openModal(m){if(m.kind==='edit'&&modal&&modal.kind==='drill')m.back=modal;modal=m;renderModal();$('#modal').hidden=false;$('#sheet').scrollTop=0;
+  const f=m.kind==='drill'?$('#sheet .tx button[data-u]'):$('#sheet').querySelector('input:not([type=checkbox]):not([type=file]),select,button.primary');if(f)f.focus()}
+function closeModal(){const back=modal&&modal.back;modal=null;cp=null;$('#modal').hidden=true;$('#sheet').innerHTML='';delete $('#sheet').dataset.id;
+  if(back){modal=back;$('#modal').hidden=false;renderModal();const b=$(`#sheet .tx[data-id]`);if(b){const f=b.querySelector('button[data-u]');if(f)f.focus()}}}
+function refreshModal(){if(!modal)return;if(modal.kind==='edit'){if(byId(modal.id))renderModal();else closeModal()}else if(modal.kind==='drill')renderModal()}
 function renderModal(){
   const el=$('#sheet');if(!modal)return;
   if(modal.kind==='edit')el.dataset.id=modal.id;else delete el.dataset.id;
@@ -713,6 +783,15 @@ function renderModal(){
     <p class="small">Pending transactions can change when they post, so download a few days after the period ends. Each Chase download holds about 1,000 transactions, so split long ranges.</p></details>
     <div class="sheet-f" style="justify-content:flex-end"><button class="ghost" data-act="closeModal">Cancel</button><button class="primary" data-act="impGo"${modal.pending.some(p=>!p.err&&p.rows.length)?'':' disabled'}>Import</button></div>`;
     const drop=$('#drop');drop.addEventListener('dragover',e=>e.preventDefault());drop.addEventListener('drop',e=>{e.preventDefault();readFiles([...e.dataTransfer.files])});
+    return;
+  }
+  el.classList.toggle('wide',modal.kind==='drill');
+  if(modal.kind==='drill'){
+    const list=modal.ids.map(byId).filter(Boolean),now=specTotal(modal.spec,list),still=list.filter(t=>txMatch(modal.spec,t)).length;
+    const changed=Math.abs(now-modal.total)>.004||still!==list.length;
+    el.innerHTML=`<div class="sheet-h"><div><h2 style="margin:0">${esc(modal.title)}</h2><span class="small">${plural(list.length,'transaction')} · total ${money(modal.total,true)}${changed?` · now ${money(now,true)} after your changes${still!==list.length?` (${still} still belong here)`:''}`:''}</span></div><button class="primary sm" data-act="closeModal">Done</button></div>
+    <p class="small" style="margin:0">Check each one. Change the label or category right here, or click Details for the payee, tags, memo, receipts or a split. Everything you change stays in this list until you click Done, then the report updates.</p>
+    <div class="list">${list.slice(0,modal.shown).map(card).join('')}</div>${list.length>modal.shown?`<div class="row"><button class="ghost" data-act="drillMore">Show more (${list.length-modal.shown} left)</button></div>`:''}`;
     return;
   }
   if(modal.kind==='new'){
@@ -841,9 +920,11 @@ function act(a,el){
   switch(a){
   case 'import':if(demo)leaveDemo();if(!dir){render();toast('Choose your books folder first.');break}openModal({kind:'imp',pending:[]});break;
   case 'newTx':if(demo)leaveDemo();if(!dir){render();toast('Choose your books folder first.');break}openModal({kind:'new',n:{d:new Date().toISOString().slice(0,10),a:S.accounts[0].id,desc:'',amt:'',dir:'out',use:'B',cat:''}});break;
+  case 'drillMore':modal.shown+=100;renderModal();break;
+  case 'drillNeed':openDrill({unsorted:true},'Not sorted yet · '+periodLabel());break;
   case 'saveNew':saveNew();break;case 'impGo':doImport();break;case 'closeModal':closeModal();render();break;
   case 'edit':if(id)openModal({kind:'edit',id,draft:null});break;
-  case 'flag':{const t=byId(id);if(t){undo={txns:snap([t])};t.flag=!t.flag;persist();render();if(t.flag)openModal({kind:'edit',id,draft:null})}break}
+  case 'flag':{const t=byId(id);if(t){undo={txns:snap([t])};t.flag=!t.flag;persist();render();refreshModal();if(t.flag)openModal({kind:'edit',id,draft:null})}break}
   case 'demo':enterDemo();break;case 'leaveDemo':leaveDemo();break;case 'undo':doUndo();break;
   case 'more':shown+=200;render();break;case 'print':window.print();break;
   case 'bulkP':{const aid=el.dataset.a,k='bulkP:'+aid;if(confirmKey!==k){confirmKey=k;render();break}
@@ -891,6 +972,7 @@ function act(a,el){
 }
 document.addEventListener('click',e=>{
   const cpo=e.target.closest('.cp-opt');if(cpo){if(cp)cpCommit(+cpo.dataset.cpi);return}
+  const drl=e.target.closest('#views [data-drc]')||e.target.closest('#views [data-dr]');if(drl){drillFrom(drl);return}
   if(e.target.id==='modal'){closeModal();render();return}
   if(e.target.matches('input[type=checkbox],label.tog,label.tog *'))return;
   const u=e.target.closest('button[data-u]');if(u){const r=u.closest('[data-id]');if(r)labelWithFocus(r.dataset.id,u.dataset.u);return}
@@ -904,23 +986,26 @@ document.addEventListener('click',e=>{
    Picking a label opens the category list; picking a category moves on to the next card.
    Keys on a card: B / P / T label it, F flags it, D opens details, ↓ / ↑ move between cards.
    In the category box: type to filter, ↓ / ↑ to move, Enter or a click to choose, Esc to skip to the next card. */
-const cardsNow=()=>[...document.querySelectorAll('#views .tx')];
+const inDrill=()=>!!(modal&&modal.kind==='drill');
+const inCardList=()=>inDrill()||(!modal&&view==='review');
+const listRoot=()=>inDrill()?'#sheet':'#views';
+const cardsNow=()=>[...document.querySelectorAll(listRoot()+' .tx')];
 function openCat(inp){if(inp)inp.focus()}
 function focusCardAt(i){const c=cardsNow();if(!c.length)return;const card=c[Math.max(0,Math.min(i,c.length-1))];const b=card.querySelector('button[data-u]')||card.querySelector('button');if(b){b.focus();card.scrollIntoView({block:'nearest'})}}
 function focusNext(nid,idx){const c=cardsNow(),i=c.findIndex(x=>x.dataset.id===nid);focusCardAt(i>=0?i:idx)}
 const nextOf=id=>{const c=cardsNow(),i=c.findIndex(x=>x.dataset.id===id);return[c[i+1]?c[i+1].dataset.id:null,i]};
 function labelWithFocus(id,use){
-  const inModal=!!modal,[nid,idx]=nextOf(id);
+  const inEdit=!!(modal&&modal.kind==='edit'),list=inCardList(),[nid,idx]=nextOf(id);
   decide(id,{use});
-  if(inModal){if(use!=='T')openCat($('#sheet [data-cpin]'));return}
-  if(view!=='review')return;
+  if(inEdit){if(use!=='T')openCat($('#sheet [data-cpin]'));return}
+  if(!list)return;
   const card=cardsNow().find(c=>c.dataset.id===id),inp=card&&card.querySelector('[data-cpin]');
   if(inp)openCat(inp);else focusNext(nid,idx);
 }
 function catWithFocus(id,val){
-  const inReview=!modal&&view==='review',[nid,idx]=nextOf(id);
+  const list=inCardList(),[nid,idx]=nextOf(id);
   decide(id,{cat:val});
-  if(inReview)focusNext(nid,idx);
+  if(list)focusNext(nid,idx);
 }
 /* ---------- category search box ----------
    Typing only filters the list. Nothing is saved until you press Enter or click a category,
@@ -958,7 +1043,7 @@ function cpClose(restore){
 function cpCommit(i){
   if(!cp)return;const it=cp.items[i];if(!it)return;const id=cp.id;cpClose(false);
   catWithFocus(id,it.id);
-  if(modal){const inp=$('#sheet [data-cpin]');if(inp)inp.blur()}
+  if(modal&&modal.kind==='edit'){const inp=$('#sheet [data-cpin]');if(inp)inp.blur()}
 }
 document.addEventListener('focusin',e=>{if(e.target.dataset&&e.target.dataset.cpin)cpOpen(e.target)});
 document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.cpin)setTimeout(()=>{if(cp&&cp.el===e.target&&document.activeElement!==e.target)cpClose(true)},0)});
@@ -971,13 +1056,14 @@ document.addEventListener('keydown',e=>{
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(cp.items.length){cp.hi=(cp.hi+(e.key==='ArrowDown'?1:-1)+cp.items.length)%cp.items.length;cpRender()}return}
     if(e.key==='Enter'){e.preventDefault();cpCommit(cp.hi);return}
     if(e.key==='Escape'){e.preventDefault();cpClose(true);
-      if(modal)tg.blur();else{const card=tg.closest('#views .tx');if(card)focusCardAt(cardsNow().indexOf(card)+1)}
+      if(modal&&modal.kind==='edit')tg.blur();else{const card=tg.closest(listRoot()+' .tx');if(card)focusCardAt(cardsNow().indexOf(card)+1)}
       return}
     if(e.key==='Tab')cpClose(true);
     return;
   }
-  if(!modal&&view==='review'&&tag!=='INPUT'&&tag!=='TEXTAREA'&&tag!=='SELECT'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&tg.closest){
-    const card=tg.closest('#views .tx');
+  if((e.key==='Enter'||e.key===' ')&&tg.closest&&(tg.matches('#views [data-dr],#views [data-drc]'))){e.preventDefault();drillFrom(tg);return}
+  if(inCardList()&&tag!=='INPUT'&&tag!=='TEXTAREA'&&tag!=='SELECT'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&tg.closest){
+    const card=tg.closest(listRoot()+' .tx');
     if(card){const k=e.key.toLowerCase();
       if(k==='b'||k==='p'||k==='t'){e.preventDefault();labelWithFocus(card.dataset.id,k.toUpperCase());return}
       if(k==='f'){e.preventDefault();act('flag',card.querySelector('[data-act=flag]')||card);return}
