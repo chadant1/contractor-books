@@ -161,7 +161,12 @@ let S=fresh(),catMap=new Map(),loaded=false,demo=null;
 let view='review',sub='need',rsub='pl',year='',period='Y',q='',fA='',fU='',fC='',fT='',fF=false,shown=150;
 let keepId=null,sel=new Set(),modal=null,undo=null,confirmKey='',restoreData=null,deferredPrompt=null;
 let lastSaved=null,saveErr=false;
-const refreshCats=()=>{catMap=new Map(S.cats.map(c=>[c.id,c]))};
+// Categories are kept in alphabetical order (A to Z, ignoring capitals), with "Other…" ones last.
+// A category you just added stays at the top of its group until you name it, so it's easy to find.
+const freshCats=new Set();
+const isOtherCat=c=>/^other\b/i.test(c.name.trim());
+const catCmp=(a,b)=>(freshCats.has(b.id)-freshCats.has(a.id))||(isOtherCat(a)-isOtherCat(b))||a.name.localeCompare(b.name,undefined,{sensitivity:'base',numeric:true});
+const refreshCats=()=>{S.cats.sort(catCmp);catMap=new Map(S.cats.map(c=>[c.id,c]))};
 const cat=id=>catMap.get(id);
 const acct=id=>S.accounts.find(a=>a.id===id);
 const byId=id=>S.txns.find(t=>t.id===id);
@@ -848,7 +853,8 @@ function act(a,el){
   case 'runRules':{const l=S.txns.filter(t=>(!isDone(t)||t.auto)&&!(t.splits&&t.splits.length)&&findRule(t));bulk(l,t=>applyRule(t,findRule(t)),`Rules applied to ${plural(l.length,'transaction')}.`);if(!l.length)toast('No unsorted transactions match a rule.');break}
   case 'addAcct':S.accounts.push({id:uid('a'),name:'New account',kind:'business',last4:''});persist();render();break;
   case 'delAcct':S.accounts=S.accounts.filter(x=>x.id!==el.dataset.a);persist();render();break;
-  case 'addCat':S.cats.push({id:uid('c'),name:'New category',group:el.dataset.g,line:''});persist();render();break;
+  case 'addCat':{const c={id:uid('c'),name:'New category',group:el.dataset.g,line:''};S.cats.push(c);freshCats.add(c.id);persist();render();
+    const inp=document.querySelector(`[data-c=name][data-cid="${c.id}"]`);if(inp){inp.focus();inp.select()}break}
   case 'delCat':S.cats=S.cats.filter(c=>c.id!==el.dataset.cid);persist();render();break;
   case 'pickFolder':pickFolder();break;case 'reopen':reopen();break;case 'forget':forgetFolder();break;
   case 'restore':$('#restoreFile').click();break;case 'cancelRestore':restoreData=null;render();break;
@@ -907,7 +913,7 @@ document.addEventListener('change',e=>{
   if(el.dataset.pi!=null){modal.pending[+el.dataset.pi].acct=el.value;return}
   if(el.dataset.n!=null&&modal&&modal.kind==='new'){modal.n[el.dataset.n]=el.value;if(el.dataset.n==='use'||el.dataset.n==='dir'){if(el.dataset.n==='use')modal.n.cat='';renderModal()}return}
   if(el.dataset.acc){const a=acct(el.dataset.a);if(a){let v=el.value.trim();if(el.dataset.acc==='last4')v=v.replace(/\D/g,'').slice(0,4);if(el.dataset.acc==='name')v=v.slice(0,60)||'Account';a[el.dataset.acc]=v;persist();render()}return}
-  if(el.dataset.c){const c=S.cats.find(x=>x.id===el.dataset.cid);if(c){c[el.dataset.c]=el.value.trim().slice(0,60)||(el.dataset.c==='name'?'Category':'');persist();render()}return}
+  if(el.dataset.c){const c=S.cats.find(x=>x.id===el.dataset.cid);if(c){if(el.dataset.c==='name')freshCats.delete(c.id);c[el.dataset.c]=el.value.trim().slice(0,60)||(el.dataset.c==='name'?'Category':'');persist();render()}return}
   if(el.dataset.r){const r=S.rules.find(x=>x.id===el.closest('[data-rid]').dataset.rid);if(r){r[el.dataset.r]=el.value.trim();if(el.dataset.r!=='cat'&&el.dataset.r!=='payee'&&el.dataset.r!=='tags')r.auto=false;
     if(el.dataset.r==='use'){const c=cat(r.cat);if(!c||!allowed(r.use,c.group))r.cat=''}persist();if(el.dataset.r==='use')render()}return}
   if(el.dataset.s!=null&&modal&&modal.draft){const s=modal.draft[+el.dataset.i];s[el.dataset.s]=el.dataset.s==='amt'?(parseFloat(el.value)||0):el.value;if(el.dataset.s==='use'){const c=cat(s.cat);if(!c||!allowed(s.use,c.group))s.cat=''}renderModal();return}
