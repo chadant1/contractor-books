@@ -7,13 +7,13 @@
 <meta name="theme-color" content="#00a86b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;800&display=swap" rel="stylesheet">
+<!-- Privacy lock: this page may not send or load anything from other sites. connect-src 'none' blocks every network request the app could make. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
 /* VOICE: calm, exact organizer for one 1099 contractor; plain words, full amounts, no tax math.
    IDEA: a pharmacy label: the year's books cut into clear colour-coded rectangles.
    PICTURE: the review queue and register themselves, each bank line a card or row you can sort.
-   COLOUR and TYPE: white ground, emerald = business, pale pink = personal, black = totals and flags; Schibsted Grotesk.
+   COLOUR and TYPE: white ground, emerald = business, pale pink = personal, black = totals and flags; Segoe UI (no web fonts, nothing loaded from outside).
    LAYOUT: title row, five figure blocks in one box, tabs, working area; modals for details; one column under 600px. */
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0c0f0d,#e8f3ec);--mut:light-dark(#59625d,#93ab9f);
@@ -21,7 +21,7 @@
 --pk:light-dark(#ffd6e0,#45202c);--pk-d:light-dark(#9e1f46,#ffb3c6);--blk:light-dark(#0c0f0d,#e8f3ec);--blk-ink:light-dark(#ffffff,#04140d);
 --tr:light-dark(#eceeed,#1b2d25);--warn:light-dark(#fff3d1,#3a2f0b);--hov:light-dark(#f6f8f7,#0a2219)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;overflow-x:clip}
 .wrap{max-width:1240px;margin:0 auto;padding:clamp(18px,3vw,36px) max(4vw,16px)}
 .scroll{overflow-x:auto}
 header.top{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:end;justify-content:space-between;margin-bottom:18px}
@@ -59,7 +59,7 @@ textarea{padding:10px 12px;min-height:70px;width:100%;resize:vertical}
 .tx-top{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.tx time{font-weight:600;font-size:14px;white-space:nowrap}
 .chip{font-size:13px;padding:2px 8px;border-radius:6px;font-weight:600;white-space:nowrap}
 .chip.business,.chip.B{background:var(--em-bg);color:var(--em-d)}.chip.personal,.chip.P{background:var(--pk);color:var(--pk-d)}
-.chip.auto,.chip.T,.chip.none{background:var(--tr);color:var(--mut)}.chip.flag{background:var(--blk);color:var(--blk-ink)}.chip.split{background:var(--tr)}
+.chip.auto,.chip.T,.chip.none{background:var(--tr);color:var(--mut)}.chip.flag{background:var(--blk);color:var(--blk-ink)}.chip.rec{background:transparent;border:1.5px solid var(--em);color:var(--em-d)}.chip.split{background:var(--tr)}
 .amt{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}.tx .amt{margin-left:auto;font-size:17px}.amt.in{color:var(--em-d)}
 .desc{overflow-wrap:anywhere}.hint{color:var(--mut);font-size:13px}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ctl select{max-width:100%}
@@ -154,13 +154,13 @@ const DEF_CATS=[['inc','Client payments (1099 income)','income','Sch C line 1'],
 const GROUPS={income:'Business income',expense:'Business expenses',other:'For your accountant (taxes, insurance, retirement)',personal:'Personal'};
 const USE={B:'Business',P:'Personal',T:'Transfer'};
 const DEF_ACCTS=()=>[{id:'biz',name:'Chase Business Checking',kind:'business',last4:''},{id:'per',name:'Chase Personal Checking',kind:'personal',last4:''}];
-const fresh=()=>({v:2,accounts:DEF_ACCTS(),cats:DEF_CATS.map(([id,name,group,line])=>({id,name,group,line})),rules:[],remember:true,txns:[]});
+const fresh=()=>({v:2,accounts:DEF_ACCTS(),cats:DEF_CATS.map(([id,name,group,line])=>({id,name,group,line})),rules:[],remember:true,recur:{},txns:[]});
 
 /* ---------- state ---------- */
-let S=fresh(),catMap=new Map(),loaded=false,demo=null,storageErr=false;
+let S=fresh(),catMap=new Map(),loaded=false,demo=null;
 let view='review',sub='need',rsub='pl',year='',period='Y',q='',fA='',fU='',fC='',fT='',fF=false,shown=150;
 let sel=new Set(),modal=null,undo=null,confirmKey='',restoreData=null,deferredPrompt=null;
-let bh=null,bhOK=false,lastSaved=null,lastBackup=null,saveErr=false;
+let lastSaved=null,saveErr=false;
 const refreshCats=()=>{catMap=new Map(S.cats.map(c=>[c.id,c]))};
 const cat=id=>catMap.get(id);
 const acct=id=>S.accounts.find(a=>a.id===id);
@@ -218,37 +218,110 @@ function applyRule(t,r){
 const XFER=/ONLINE TRANSFER|TRANSFER (TO|FROM)|PAYMENT TO CHASE CARD|CHASE CREDIT CRD|AUTOPAY PAYMENT|AUTOMATIC PAYMENT - THANK|PAYMENT THANK YOU/i;
 function autoSort(t){const r=findRule(t);if(r)applyRule(t,r);if(!t.use&&(/^(ACCT_XFER|LOAN_PMT|PAYMENT)$/i.test(t.type||'')||XFER.test(t.desc))){t.use='T';t.auto=true}}
 
-/* ---------- storage (IndexedDB on this computer + optional backup file) ---------- */
+/* ---------- storage: one folder on your computer ---------- */
+// Your books live in books.json inside a folder you choose. Chrome keeps only a pointer to that folder
+// (so it can offer to reopen it), never the transactions themselves.
 const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('contractor-books',1);r.onupgradeneeded=()=>{r.result.createObjectStore('kv');r.result.createObjectStore('receipts')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
   const run=(store,mode,fn)=>open().then(db=>new Promise((res,rej)=>{const tx=db.transaction(store,mode);const rq=fn(tx.objectStore(store));tx.oncomplete=()=>res(rq?rq.result:undefined);tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)}));
-  return{get:(s,k)=>run(s,'readonly',o=>o.get(k)),put:(s,k,v)=>run(s,'readwrite',o=>o.put(v,k)),del:(s,k)=>run(s,'readwrite',o=>o.delete(k)),all:s=>run(s,'readonly',o=>o.getAll()),keys:s=>run(s,'readonly',o=>o.getAllKeys()),clear:s=>run(s,'readwrite',o=>o.clear())}})();
-let saveT=null,bkT=null;
-function persist(){if(demo)return;clearTimeout(saveT);saveT=setTimeout(saveNow,350)}
+  return{get:(s,k)=>run(s,'readonly',o=>o.get(k)),put:(s,k,v)=>run(s,'readwrite',o=>o.put(v,k)),del:(s,k)=>run(s,'readwrite',o=>o.delete(k)),clear:s=>run(s,'readwrite',o=>o.clear())}})();
+const noFS=!window.showDirectoryPicker;
+let dir=null,dirName='',pendingH=null,needsReopen=false,saving=false,again=false,saveT=null;
+function persist(){if(demo||!dir)return;clearTimeout(saveT);saveT=setTimeout(saveNow,350)}
+async function writeFile(d,name,data){const fh=await d.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(data);await w.close()}
 async function saveNow(){
-  clearTimeout(saveT);saveT=null;
-  try{await idb.put('kv','state',JSON.parse(JSON.stringify(S)));lastSaved=new Date();saveErr=false}catch(e){saveErr=true}
-  renderStatus();clearTimeout(bkT);bkT=setTimeout(writeBackup,2000);
+  clearTimeout(saveT);saveT=null;if(!dir||demo)return;
+  if(saving){again=true;return}saving=true;
+  try{await writeFile(dir,'books.json',JSON.stringify(S));lastSaved=new Date();saveErr=false}
+  catch(e){saveErr=true;if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))needsReopen=true;render()}
+  saving=false;renderStatus();if(again){again=false;saveNow()}
 }
-async function writeBackup(){
-  if(!bh||!bhOK||demo)return;
-  try{const w=await bh.createWritable();await w.write(JSON.stringify(S));await w.close();lastBackup=new Date()}catch(e){bhOK=false;render()}
-  renderStatus();
+async function dailyCopy(text){
+  try{const day=iso(new Date()),b=await dir.getDirectoryHandle('backups',{create:true});
+    try{await b.getFileHandle(`books-${day}.json`);return}catch{}
+    await writeFile(b,`books-${day}.json`,text);
+    const names=[];for await(const [n] of b.entries())if(/^books-\d{4}-\d{2}-\d{2}\.json$/.test(n))names.push(n);
+    names.sort();for(const n of names.slice(0,Math.max(0,names.length-30)))await b.removeEntry(n);
+  }catch{}
 }
+async function pickFolder(){
+  if(noFS){toast('Open this page in Chrome or Edge on your computer to choose a folder.');return}
+  let h;try{h=await window.showDirectoryPicker({id:'contractor-books',mode:'readwrite',startIn:'documents'})}
+  catch(e){if(e&&e.name!=='AbortError')toast('Chrome wouldn’t use that folder. Make a new folder (for example “Contractor Books” on your Desktop) and pick it.');return}
+  await connect(h,true);
+}
+async function reopen(){const h=pendingH||dir;if(!h)return pickFolder();try{if((await h.requestPermission({mode:'readwrite'}))==='granted')await connect(h,false);else toast('The app needs permission to save in that folder.')}catch{toast('Couldn’t reopen that folder. Choose it again.')}}
+async function connect(h,announce){
+  let text=null;
+  try{text=await (await (await h.getFileHandle('books.json')).getFile()).text()}
+  catch(e){if(!e||e.name!=='NotFoundError'){toast('Couldn’t read books.json in that folder.');return}}
+  let o=null;if(text){try{o=JSON.parse(text)}catch{toast('books.json in that folder is damaged. Restore a copy from its backups folder in Settings.');return}}
+  if(demo)leaveDemo();
+  dir=h;dirName=h.name;pendingH=null;needsReopen=false;saveErr=false;
+  let moved=false;if(o)S=normalize(o);else{S=fresh();moved=await migrateFromChrome()}
+  try{await idb.put('kv','folder',h)}catch{}
+  loaded=true;year='';sel.clear();undo=null;
+  if(o)dailyCopy(text);else await saveNow();
+  render();
+  if(moved)toast('Moved the books that were saved in Chrome into your folder, and erased them from Chrome.');
+  else if(announce)toast(o?`Opened your books from “${dirName}”.`:`New books started in “${dirName}”.`);
+}
+async function migrateFromChrome(){
+  // An earlier version kept books inside Chrome. Move them into the folder, then erase them from Chrome.
+  try{const old=await idb.get('kv','state');if(!old||!Array.isArray(old.txns)||!old.txns.length)return false;
+    S=normalize(old);const rd=await dir.getDirectoryHandle('receipts',{create:true});
+    for(const t of S.txns){const out=[];for(const id of t.rc){const r=await idb.get('receipts',id);if(r&&r.blob){const n=rcName(t,r.name);await writeFile(rd,n,r.blob);out.push(n)}}t.rc=out}
+    await idb.del('kv','state');await idb.del('kv','backupHandle');await idb.clear('receipts');return true;
+  }catch{return false}
+}
+async function forgetFolder(){try{await saveNow();await idb.del('kv','folder')}catch{}dir=null;pendingH=null;dirName='';S=fresh();year='';sel.clear();undo=null;render();toast('This computer no longer remembers your folder. Your files are untouched.')}
 addEventListener('pagehide',()=>{if(saveT)saveNow()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&saveT)saveNow()});
-async function linkBackup(){
-  if(!window.showSaveFilePicker){toast('This browser can’t keep a linked file. Use “Download full backup” instead.');return}
-  try{bh=await window.showSaveFilePicker({suggestedName:'contractor-books-backup.json',types:[{description:'Contractor Books backup',accept:{'application/json':['.json']}}]});
-    await idb.put('kv','backupHandle',bh);bhOK=true;await writeBackup();toast('Backup file linked. It updates automatically as you work.');render()}catch(e){}
-}
-async function reconnectBackup(){try{bhOK=(await bh.requestPermission({mode:'readwrite'}))==='granted';if(bhOK)await writeBackup();render()}catch{}}
 function renderStatus(){
-  const el=$('#status');if(!el)return;
-  if(demo){el.textContent='Sample data: nothing is saved.';el.className='small noprint';return}
-  const parts=[saveErr?'Couldn’t save on this computer.':lastSaved?'Saved on this computer at '+lastSaved.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.':'Your books are saved on this computer only.'];
-  parts.push(bh&&bhOK?(lastBackup?'Backup file updated at '+lastBackup.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.':'Backup file linked.'):'No backup file linked (Settings).');
-  el.textContent=parts.join(' ');el.className='small noprint'+(saveErr?' status err':'');
+  const el=$('#status');if(!el)return;el.className='small noprint';
+  if(demo){el.textContent='Sample data: nothing is saved.';return}
+  if(!dir){el.textContent='No books folder open. Nothing is stored in Chrome.';return}
+  if(saveErr){el.textContent=`Couldn’t save to “${dirName}”. Use Reopen folder above.`;el.className='small noprint status err';return}
+  el.textContent=`Saved to books.json in your “${dirName}” folder${lastSaved?' at '+lastSaved.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):''}. Chrome keeps only a pointer to this folder, and the app can’t send data anywhere.`;
 }
+const rcName=(t,orig)=>{const ext=(String(orig||'').match(/\.([a-z0-9]{2,5})$/i)||[0,'bin'])[1].toLowerCase();return `${t.d}_${slug(t.payee||'receipt').slice(0,30)||'receipt'}_${Math.random().toString(36).slice(2,6)}.${ext}`};
+
+/* ---------- recurring payments ---------- */
+const FREQ={weekly:{lo:5,hi:9,min:4,label:'Weekly',per:52,grace:5},biweekly:{lo:12,hi:17,min:3,label:'Every 2 weeks',per:26,grace:7},
+  monthly:{lo:25,hi:36,min:3,label:'Monthly',per:12,grace:10},quarterly:{lo:80,hi:100,min:2,label:'Quarterly',per:4,grace:20},yearly:{lo:345,hi:385,min:2,label:'Yearly',per:1,grace:30}};
+const iso=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;
+const dayDiff=(a,b)=>Math.round((toD(b)-toD(a))/864e5);
+const median=a=>{const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+function addInterval(d,f){const x=toD(d);if(f==='weekly')x.setDate(x.getDate()+7);else if(f==='biweekly')x.setDate(x.getDate()+14);
+  else{const day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+{monthly:1,quarterly:3,yearly:12}[f]);x.setDate(Math.min(day,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()))}return iso(x)}
+const recKey=t=>t.a+'|'+(t.amt<0?'-':'+')+'|'+merchant(t.desc);
+let REC=new Map(),recOf=new Map();
+function detectRecurring(){
+  const groups=new Map();
+  for(const t of S.txns){if(t.use==='T')continue;const k=recKey(t);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(t)}
+  REC=new Map();recOf=new Map();const today=iso(new Date());
+  for(const [k,list] of groups){
+    const ov=S.recur[k];if(ov==='none')continue;
+    list.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+    let freq=FREQ[ov]?ov:null;
+    if(!freq){
+      if(list.length<2)continue;
+      const amts=list.map(t=>Math.abs(t.amt)),med=median(amts);
+      if(amts.filter(a=>Math.abs(a-med)<=Math.max(1,med*.25)).length/amts.length<.7)continue;
+      const gaps=[];for(let i=1;i<list.length;i++)gaps.push(dayDiff(list[i-1].d,list[i].d));
+      const mg=median(gaps);
+      for(const [f,F] of Object.entries(FREQ))if(mg>=F.lo&&mg<=F.hi&&list.length>=F.min&&gaps.filter(g=>g>=F.lo&&g<=F.hi).length/gaps.length>=.6){freq=f;break}
+      if(!freq)continue;
+    }
+    const F=FREQ[freq],last=list[list.length-1],prev=list.length>1?list[list.length-2]:null,next=addInterval(last.d,freq);
+    const usual=median(list.slice(-6).map(t=>Math.abs(t.amt)));
+    REC.set(k,{key:k,freq,list,last,next,usual,yearly:usual*F.per,manual:!!ov,payee:last.payee||payeeOf(last.desc),a:last.a,sign:last.amt<0?-1:1,
+      price:prev&&Math.abs(Math.abs(last.amt)-Math.abs(prev.amt))>Math.max(.5,Math.abs(prev.amt)*.05)?[Math.abs(prev.amt),Math.abs(last.amt)]:null,
+      overdue:dayDiff(next,today)>F.grace});
+    list.forEach(t=>recOf.set(t.id,k));
+  }
+}
+const recChip=t=>recOf.has(t.id)?`<span class="chip rec">${FREQ[REC.get(recOf.get(t.id)).freq].label}</span>`:'';
+const recLabel=t=>recOf.has(t.id)?FREQ[REC.get(recOf.get(t.id)).freq].label:'';
 function normalize(o){
   const n=fresh();
   if(Array.isArray(o.accounts)&&o.accounts.length)n.accounts=o.accounts.map(a=>({id:String(a.id),name:String(a.name||'Account'),kind:a.kind==='business'?'business':'personal',last4:String(a.last4||'')}));
@@ -256,6 +329,7 @@ function normalize(o){
   if(Array.isArray(o.rules))n.rules=o.rules.filter(r=>r&&r.match).map(r=>({id:r.id||uid('r'),match:String(r.match),a:r.a||'',use:r.use||'',cat:r.cat||'',payee:r.payee||'',tags:r.tags||'',auto:!!r.auto}));
   else if(o.rules&&typeof o.rules==='object')n.rules=Object.entries(o.rules).map(([k,r])=>{const i=k.indexOf('|');return{id:uid('r'),match:k.slice(i+1),a:k.slice(0,i),use:r.use||'',cat:r.cat||'',payee:'',tags:'',auto:true}});
   n.remember=o.remember!==false;
+  n.recur={};if(o.recur&&typeof o.recur==='object')for(const [k,v] of Object.entries(o.recur))if(v==='none'||FREQ[v])n.recur[k]=v;
   n.txns=(o.txns||[]).filter(t=>t&&typeof t.id==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(t.d)&&typeof t.amt==='number'&&isFinite(t.amt)).map(t=>({id:t.id,a:String(t.a),d:t.d,desc:String(t.desc||''),amt:t.amt,type:String(t.type||''),hint:String(t.hint||''),
     payee:t.payee||payeeOf(t.desc),use:['B','P','T'].includes(t.use)?t.use:'',cat:String(t.cat||''),tags:Array.isArray(t.tags)?t.tags.map(String):[],memo:String(t.memo||t.note||''),
     flag:!!t.flag,flagNote:String(t.flagNote||''),auto:!!t.auto,splits:Array.isArray(t.splits)&&t.splits.length?t.splits.map(s=>({amt:+s.amt||0,use:s.use||'',cat:s.cat||'',memo:String(s.memo||'')})):null,rc:Array.isArray(t.rc)?t.rc:[],manual:!!t.manual})).sort(byDate);
@@ -373,7 +447,7 @@ function card(t){
   const a=acct(t.a),sp=t.splits&&t.splits.length;
   const showDesc=t.payee&&t.payee.toUpperCase()!==t.desc.toUpperCase();
   return `<article class="tx${t.use&&!sp?' u'+t.use:''}" data-id="${esc(t.id)}">
-  <div class="tx-top"><time datetime="${t.d}">${fmtDate(t.d)}</time><span class="chip ${a?a.kind:''}">${esc(a?a.name:'Unknown account')}</span>${t.auto?'<span class="chip auto">auto-sorted</span>':''}${t.flag?'<span class="chip flag">Flagged</span>':''}${t.rc.length?'<span class="chip auto">Receipt</span>':''}<span class="amt ${t.amt>0?'in':''}">${money(t.amt,true)}</span></div>
+  <div class="tx-top"><time datetime="${t.d}">${fmtDate(t.d)}</time><span class="chip ${a?a.kind:''}">${esc(a?a.name:'Unknown account')}</span>${t.auto?'<span class="chip auto">auto-sorted</span>':''}${recChip(t)}${t.flag?'<span class="chip flag">Flagged</span>':''}${t.rc.length?'<span class="chip auto">Receipt</span>':''}<span class="amt ${t.amt>0?'in':''}">${money(t.amt,true)}</span></div>
   <div class="desc"><b>${esc(t.payee||t.desc)}</b>${showDesc?` <span class="hint">${esc(t.desc)}</span>`:''}${t.hint?` <span class="hint">· ${esc(t.hint)}</span>`:''}</div>
   ${sp?`<div class="ctl"><span class="small">Split into ${t.splits.length} parts${isDone(t)?'':', not finished'}.</span><button class="ghost sm" data-act="edit">Edit split</button></div>`
   :`<div class="ctl">${seg(t)}${t.use==='B'||t.use==='P'?`<select data-f="cat" aria-label="Category">${catOptions(t.use,t.cat,t.amt)}</select>`:''}
@@ -385,14 +459,14 @@ function rgRow(t){
   return `<div class="rg-row" data-id="${esc(t.id)}" data-act="edit" tabindex="0"><input type="checkbox" data-sel="${esc(t.id)}" aria-label="Select"${sel.has(t.id)?' checked':''}>
   <time datetime="${t.d}">${fmtDate(t.d)}</time>
   <div class="who"><b>${esc(t.payee||t.desc)}</b><span>${esc(a?a.name:'')} · ${esc(t.desc)}</span></div>
-  <div class="what">${labelChips(t)}${t.flag?'<span class="chip flag">Flagged</span>':''}${t.rc.length?'<span class="chip auto">Receipt</span>':''}${(t.tags||[]).map(g=>`<span class="chip auto">#${esc(g)}</span>`).join('')}</div>
+  <div class="what">${labelChips(t)}${recChip(t)}${t.flag?'<span class="chip flag">Flagged</span>':''}${t.rc.length?'<span class="chip auto">Receipt</span>':''}${(t.tags||[]).map(g=>`<span class="chip auto">#${esc(g)}</span>`).join('')}</div>
   <div class="amt ${t.amt>0?'in':''}">${money(t.amt,true)}</div></div>`;
 }
 const more=n=>n>shown?`<div class="row" style="margin-top:12px"><button class="ghost" data-act="more">Show more (${n-shown} left)</button></div>`:'';
 
 /* ---------- views ---------- */
 function render(){
-  refreshCats();
+  refreshCats();detectRecurring();
   const cur=String(new Date().getFullYear());
   const dataYears=uniq(S.txns.map(t=>t.d.slice(0,4))).sort().reverse();
   const years=uniq([...dataYears,cur]).sort().reverse();
@@ -407,13 +481,23 @@ function render(){
   <div class="fb"><span>Flagged for accountant</span><b>${R.flag}</b><small>${R.flag?'see Reports → Flagged':'nothing flagged'}</small></div>`;
   let ban='';
   if(demo)ban=`<div class="banner"><span>You’re looking at sample data. Nothing you do here is saved.</span><button class="sm" data-act="leaveDemo">Leave sample data</button></div>`;
-  else if(storageErr)ban=`<div class="banner"><span>This browser isn’t letting the app save data. Check that you’re not in an Incognito window.</span></div>`;
-  else if(bh&&!bhOK)ban=`<div class="banner"><span>Your backup file needs permission again before it can be updated.</span><button class="sm" data-act="reconnect">Reconnect backup file</button></div>`;
+  else if(dir&&needsReopen)ban=`<div class="banner"><span>Chrome stopped letting the app save to your “${esc(dirName)}” folder.</span><button class="sm" data-act="reopen">Reopen folder</button></div>`;
   $('#banner').innerHTML=ban;
   const T=[['review','Review',R.need],['tx','Transactions',0],['rep','Reports',0],['rules','Rules',0],['set','Settings',0]];
   $('#tabs').innerHTML=T.map(([k,l,n])=>`<button data-view="${k}" class="${view===k?'on':''}" aria-current="${view===k}">${l}${n?`<span class="cnt">${n}</span>`:''}</button>`).join('');
-  $('#views').innerHTML=!loaded?'<p class="small">Opening your books…</p>':view==='review'?vReview(R):view==='tx'?vTx():view==='rep'?vRep():view==='rules'?vRules():vSet();
+  $('#views').innerHTML=!loaded?'<p class="small">Opening your books…</p>':!dir&&!demo?vConnect():view==='review'?vReview(R):view==='tx'?vTx():view==='rep'?vRep():view==='rules'?vRules():vSet();
   renderStatus();
+}
+function vConnect(){
+  if(noFS)return `<div class="box pk"><h2>This browser can’t save to a folder</h2><p style="margin:0">Open this page in Google Chrome or Microsoft Edge on your computer. Contractor Books saves your books as files in a folder you choose, and nothing inside the browser.</p></div>`;
+  return `<div class="empty"><div class="box">${pendingH?`<h2>Reopen your books</h2><p>Each time the app opens, Chrome asks once before it can use your “${esc(pendingH.name)}” folder again.</p>
+  <div class="row"><button class="primary" data-act="reopen">Open “${esc(pendingH.name)}”</button><button class="ghost" data-act="pickFolder">Choose a different folder</button></div>`
+  :`<h2>Choose where your books live</h2><p>Your books are saved as files in a folder on your computer. Nothing is kept in Chrome, and nothing is sent online.</p>
+  <ol><li>Click <b>Choose a folder</b>.</li><li>Go to your Desktop or Documents, click <b>New folder</b>, name it <b>Contractor Books</b>, and select it.</li><li>Click <b>Allow</b> (or <b>Edit files</b>) when Chrome asks to let the app save there.</li></ol>
+  <p class="small">Chrome may refuse the Desktop itself, so use a folder inside it. To open books you already have, pick the folder that contains books.json.</p>
+  <div class="row"><button class="primary" data-act="pickFolder">Choose a folder</button><button class="ghost" data-act="demo">Try sample data first</button></div>`}</div>
+  <div class="box pk"><h2>What goes in the folder</h2><p><b>books.json</b> holds your transactions, categories and rules. The <b>receipts</b> folder holds the receipt files you attach. The <b>backups</b> folder gets a dated copy each day you use the app, and the last 30 are kept.</p>
+  <p style="margin:0">To back up, copy the whole folder to a USB drive or OneDrive. Never upload it to GitHub.</p></div></div>`;
 }
 function emptyState(){
   return `<div class="empty"><div class="box"><h2>Start with your Chase downloads</h2><ol>
@@ -442,7 +526,7 @@ function txFiltered(){
   return S.txns.filter(t=>{
     if(!inPeriod(t.d)||(fA&&t.a!==fA)||(fF&&!t.flag))return false;
     const L=lines(t);
-    if(fU){if(fU==='none'){if(isDone(t))return false}else if(fU==='split'){if(!(t.splits&&t.splits.length))return false}else if(fU==='rc'){if(!t.rc.length)return false}else if(!L.some(l=>l.use===fU))return false}
+    if(fU){if(fU==='none'){if(isDone(t))return false}else if(fU==='split'){if(!(t.splits&&t.splits.length))return false}else if(fU==='rc'){if(!t.rc.length)return false}else if(fU==='rec'){if(!recOf.has(t.id))return false}else if(!L.some(l=>l.use===fU))return false}
     if(fC&&!L.some(l=>l.cat===fC))return false;
     if(fT&&!(t.tags||[]).includes(fT))return false;
     if(q){const h=(t.payee+' '+t.desc+' '+t.memo+' '+t.flagNote+' '+(t.tags||[]).join(' ')+' '+Math.abs(t.amt).toFixed(2)).toLowerCase();if(!h.includes(q))return false}
@@ -465,7 +549,7 @@ function vTx(){
   const tags=uniq(S.txns.flatMap(t=>t.tags||[])).sort();
   return `<div class="bar"><input type="search" id="q" value="${esc(q)}" placeholder="Search payee, description, memo, tag or amount" aria-label="Search" style="flex:1 1 260px">
   <select id="fA" aria-label="Account">${o('','All accounts',fA)}${S.accounts.map(a=>o(a.id,a.name,fA)).join('')}</select>
-  <select id="fU" aria-label="Label">${[['','Any label'],['B','Business'],['P','Personal'],['T','Transfer'],['none','Not sorted yet'],['split','Split'],['rc','Has receipt']].map(([v,l])=>o(v,l,fU)).join('')}</select>
+  <select id="fU" aria-label="Label">${[['','Any label'],['B','Business'],['P','Personal'],['T','Transfer'],['none','Not sorted yet'],['split','Split'],['rc','Has receipt'],['rec','Recurring']].map(([v,l])=>o(v,l,fU)).join('')}</select>
   <select id="fC" aria-label="Category">${o('','Any category',fC)}${Object.keys(GROUPS).map(g=>`<optgroup label="${esc(GROUPS[g])}">${S.cats.filter(c=>c.group===g).map(c=>o(c.id,c.name,fC)).join('')}</optgroup>`).join('')}</select>
   ${tags.length?`<select id="fT" aria-label="Tag">${o('','Any tag',fT)}${tags.map(g=>o(g,'#'+g,fT)).join('')}</select>`:''}
   <label class="tog"><input type="checkbox" id="fF"${fF?' checked':''}> Flagged only</label></div><div id="list">${txList()}</div>`;
@@ -516,6 +600,19 @@ function report(){
     return{title:'Flagged for my accountant',sub:title,note:f.length?'':'Nothing flagged. Use “Flag for accountant” on any transaction.',sections:[{h:'',cols:['Date','Account','Payee','Description','Label & category','Question / note','Amount'],
       rows:f.map(t=>[fmtLong(t.d),(acct(t.a)||{}).name||'',t.payee,t.desc,lines(t).map(l=>(USE[l.use]||'Not sorted')+(cat(l.cat)?' · '+cat(l.cat).name:'')).join('; '),t.flagNote||t.memo,M(t.amt)])}]};
   }
+  if(rsub==='rec'){
+    const all=[...REC.values()],today=iso(new Date());
+    const row=i=>{const t=i.last,c=lines(t).map(l=>cat(l.cat)).filter(Boolean)[0],lab=t.splits&&t.splits.length?'Split':USE[t.use]||'Not sorted';
+      const notes=[i.overdue?`Not seen since ${fmtLong(t.d)}. Cancelled?`:'',i.price?`Price changed from ${money(i.price[0])} to ${money(i.price[1])}`:'',i.manual?'Set by you':''].filter(Boolean).join(' · ');
+      return[i.payee,(acct(i.a)||{}).name||'',FREQ[i.freq].label,M(i.usual),fmtLong(t.d),i.overdue?'':fmtLong(i.next),lab+(c?' · '+c.name:''),M(i.yearly),notes]};
+    const cols=['Payee','Account','Repeats','Usual amount','Last','Next expected','Label','Per year','Notes'];
+    const out=all.filter(i=>i.sign<0).sort((a,b)=>b.yearly-a.yearly),isB=i=>lines(i.last).some(l=>l.use==='B');
+    const biz=out.filter(isB),pers=out.filter(i=>!isB(i)),inc=all.filter(i=>i.sign>0).sort((a,b)=>b.yearly-a.yearly);
+    const sum=a=>a.filter(i=>!i.overdue).reduce((s,i)=>s+i.yearly,0);
+    const foot=(a,l)=>a.length?[l,'','','','','','',M(sum(a)),'']:null;
+    return{title:'Recurring payments',sub:'as of '+fmtLong(today),note:all.length?'Found from charges that repeat at the same merchant, in the same account, for similar amounts. It gets more accurate as you import more months and years. To correct one, open a transaction’s details and change “Repeats”.':'Nothing recurring found yet. A charge needs to repeat about three times (twice for quarterly or yearly ones) before it shows up, or you can mark one yourself in a transaction’s details.',
+      sections:[{h:'Business',cols,rows:biz.map(row),foot:foot(biz,'Active business costs per year')},{h:'Personal and unsorted',cols,rows:pers.map(row),foot:foot(pers,'Active personal costs per year')},{h:'Recurring income',cols,rows:inc.map(row),foot:foot(inc,'Per year')}]};
+  }
   if(rsub==='acct'){
     const o=L.filter(l=>cat(l.cat)&&cat(l.cat).group==='other');const m=sumBy(o,l=>l.cat,l=>-l.amt);
     return{title:'For your accountant',sub:title,note:o.length?'Estimated tax payments, health insurance and retirement contributions, from any account.':'Nothing here yet. Use the “For your accountant” categories for estimated taxes, health insurance and retirement.',
@@ -532,12 +629,12 @@ function repHTML(r){
   return `<div class="print-h"><h2>Contractor Books · ${esc(r.title)} · ${esc(r.sub)}</h2></div>${r.note?`<p class="small">${esc(r.note)}</p>`:''}
   ${r.sections.map(s=>`<div class="card">${s.h?`<h2>${esc(s.h)}</h2>`:''}${s.rows.length||s.foot?`<div class="scroll"><table class="tbl${r.wide?'':' stack'}"><thead><tr>${s.cols.map((c,i)=>`<th${i&&(r.wide||isNum((s.rows[0]||s.foot||[])[i]))?' class="n"':''}>${esc(c)}</th>`).join('')}</tr></thead><tbody>
   ${s.rows.map(row=>`<tr>${row.map((v,j)=>`<td${isNum(v)||(r.wide&&j)?' class="n"':''}>${cellH(v)}</td>`).join('')}</tr>`).join('')}
-  ${s.foot?`<tr class="tot">${s.foot.map((v,j)=>`<td${isNum(v)||(r.wide&&j)?' class="n"':''}>${cellH(v)}</td>`).join('')}</tr>`:''}</tbody></table></div>`:'<p class="small" style="margin:0">Nothing in this period.</p>'}</div>`).join('')}
+  ${s.foot?`<tr class="tot">${s.foot.map((v,j)=>`<td${isNum(v)||(r.wide&&j)?' class="n"':''}>${cellH(v)}</td>`).join('')}</tr>`:''}</tbody></table></div>`:'<p class="small" style="margin:0">None.</p>'}</div>`).join('')}
   ${r.net?`<div class="net"><span>${esc(r.net[0])}</span><span>${money(r.net[1])}</span></div>`:''}`;
 }
 function vRep(){
   if(!S.txns.length)return emptyState();
-  const subs=[['pl','Profit & loss'],['month','By month'],['payee','Clients & vendors'],['tag','By tag'],['flag','Flagged'],['acct','For your accountant'],['pers','Personal spending']];
+  const subs=[['pl','Profit & loss'],['month','By month'],['payee','Clients & vendors'],['tag','By tag'],['flag','Flagged'],['rec','Recurring'],['acct','For your accountant'],['pers','Personal spending']];
   return `<div class="subtabs">${subs.map(([k,l])=>`<button data-rsub="${k}" class="${rsub===k?'on':''}">${l}</button>`).join('')}</div>
   <div class="bar"><h2 style="margin:0 auto 0 0">${esc(report().title)} · ${esc(report().sub)}</h2><button class="ghost sm" data-act="repCSV">Download CSV</button><button class="ghost sm" data-act="print">Print or save as PDF</button><button class="primary sm" data-act="package">Accountant package</button></div>
   ${repHTML(report())}`;
@@ -568,12 +665,12 @@ function vSet(){
   ${Object.entries(GROUPS).map(([g,gl])=>`<h3>${esc(gl)}</h3><table class="tbl stack"><thead><tr><th>Name</th><th>Tax line (optional)</th><th></th></tr></thead><tbody>${S.cats.filter(c=>c.group===g).map(c=>{const n=used(c.id);
   return `<tr><td><input data-c="name" data-cid="${esc(c.id)}" value="${esc(c.name)}" aria-label="Category name"></td><td><input data-c="line" data-cid="${esc(c.id)}" value="${esc(c.line)}" aria-label="Tax line"></td><td>${n?`<span class="small">${n} in use</span>`:`<button class="ghost sm" data-act="delCat" data-cid="${esc(c.id)}">Remove</button>`}</td></tr>`}).join('')}</tbody></table>
   <div class="row" style="margin:8px 0 4px"><button class="ghost sm" data-act="addCat" data-g="${g}">Add a ${g==='personal'?'personal':g==='income'?'income':g==='other'?'accountant':'business expense'} category</button></div>`).join('')}</div>
-  <div class="card"><h2>Backup</h2><p class="small" style="margin-top:0">Your books live in this browser on this computer, not on GitHub or anywhere online. Link a backup file (for example in Documents or OneDrive) and it updates automatically as you work. Receipts are only in the full backup.</p>
-  <div class="row">${bh?(bhOK?'<span class="small">Backup file linked.</span>':'<button class="primary" data-act="reconnect">Reconnect backup file</button>'):''}<button class="${bh?'ghost':'primary'}" data-act="linkBackup">${bh?'Choose a different backup file':'Link a backup file'}</button>
-  <button class="ghost" data-act="fullBackup">Download full backup (with receipts)</button>
-  ${restoreData?`<button class="primary" data-act="doRestore">Replace my books with this backup (${plural(restoreData.txns.length,'transaction')})</button><button class="ghost" data-act="cancelRestore">Cancel</button>`:`<button class="ghost" data-act="restore">Restore from a backup</button>`}</div></div>
-  <div class="card"><h2>Desktop app</h2><p style="margin-top:0">In Chrome, click the install icon at the right end of the address bar, or open the ⋮ menu → <b>Cast, save and share</b> → <b>Install page as app</b>. Contractor Books then opens in its own window from your Start menu and desktop, and works without internet.</p>
-  <div class="row"><button class="ghost" data-act="demo">Try sample data</button><button class="ghost danger" data-act="wipe">${confirmKey==='wipe'?'Click again to delete everything':'Delete all my data'}</button></div></div>`;
+  <div class="card"><h2>Where your books are saved</h2><p style="margin-top:0">${dir?`In your <b>“${esc(dirName)}”</b> folder: <b>books.json</b>, a <b>receipts</b> folder, and a <b>backups</b> folder with a dated copy from each day you use the app (the last 30 are kept).`:'No folder is open.'} Chrome keeps only a pointer to the folder so it can offer to reopen it. It holds no financial data. The app is also locked so it can’t send anything over the internet, not even to GitHub.</p>
+  <div class="row"><button class="ghost" data-act="pickFolder">Open a different folder</button>
+  ${restoreData?`<button class="primary" data-act="doRestore">Replace my books with this copy (${plural(restoreData.txns.length,'transaction')})</button><button class="ghost" data-act="cancelRestore">Cancel</button>`:`<button class="ghost" data-act="restore">Restore from a backup copy</button>`}
+  ${dir?'<button class="ghost" data-act="forget">Forget this folder on this computer</button>':''}</div></div>
+  <div class="card"><h2>Desktop app</h2><p style="margin-top:0">In Chrome, click the install icon at the right end of the address bar, or open the ⋮ menu → <b>Cast, save and share</b> → <b>Install page as app</b>. Contractor Books then opens in its own window from your Start menu and desktop, and works without internet. Starting over keeps today’s copy in the backups folder.</p>
+  <div class="row"><button class="ghost" data-act="demo">Try sample data</button>${dir?`<button class="ghost danger" data-act="wipe">${confirmKey==='wipe'?'Click again to empty your books':'Start over with empty books'}</button>`:''}</div></div>`;
 }
 
 /* ---------- modals ---------- */
@@ -626,6 +723,7 @@ function renderModal(){
   ${t.splits&&t.splits.length&&!sp?`<div class="small">${t.splits.map(s=>`${money(s.amt)} · ${USE[s.use]||'Not sorted'}${cat(s.cat)?' · '+esc(cat(s.cat).name):''}${s.memo?' · '+esc(s.memo):''}`).join('<br>')}</div>`:''}
   ${!(t.splits&&t.splits.length)&&!sp?`<div class="fld"><span>Label</span>${seg(t)}</div>${t.use==='B'||t.use==='P'?`<label class="fld"><span>Category</span><select data-f="cat">${catOptions(t.use,t.cat,t.amt)}</select></label>`:''}`:''}
   ${splitHTML}
+  ${(()=>{const k=recKey(t),info=REC.get(k),ov=S.recur[k]||'';return `<label class="fld"><span>Repeats</span><select data-e="recur"><option value=""${ov?'':' selected'}>Detect automatically${ov?'':info?` (now: ${FREQ[info.freq].label.toLowerCase()})`:' (now: not recurring)'}</option><option value="none"${ov==='none'?' selected':''}>Not recurring</option>${Object.entries(FREQ).map(([f,F])=>`<option value="${f}"${ov===f?' selected':''}>${F.label}</option>`).join('')}</select><span class="small" style="font-weight:400">Applies to every ${esc(t.payee||'similar')} ${t.amt<0?'charge':'deposit'} in this account.${info?` Next expected ${fmtLong(info.next)}.`:''}</span></label>`})()}
   <label class="fld"><span>Tags <span class="small">(comma separated, e.g. client-acme, conference)</span></span><input data-e="tags" value="${esc((t.tags||[]).join(', '))}"></label>
   <label class="fld"><span>Memo</span><textarea data-e="memo">${esc(t.memo)}</textarea></label>
   <div class="card" style="margin:0;${t.flag?'border-color:var(--blk)':''}"><label class="tog"><input type="checkbox" data-e="flag"${t.flag?' checked':''}> <b>Flag for my accountant</b></label>
@@ -636,13 +734,17 @@ function renderModal(){
   if(t.rc.length)loadReceipts(t);
 }
 async function loadReceipts(t){
-  const box=$('#rcList');if(!box)return;const rows=[];
-  for(const id of t.rc){let r=null;try{r=await idb.get('receipts',id)}catch{}rows.push(r?`<div class="pf"><div><b>${esc(r.name)}</b><span>${Math.max(1,Math.round((r.blob&&r.blob.size||0)/1024))} KB</span></div><div class="row"><button class="ghost sm" data-act="rcOpen" data-rc="${esc(id)}">Open</button><button class="ghost sm" data-act="rcDel" data-rc="${esc(id)}">Remove</button></div></div>`:`<div class="pf err"><div><b>Missing receipt</b></div><button class="ghost sm" data-act="rcDel" data-rc="${esc(id)}">Remove</button></div>`)}
+  const box=$('#rcList');if(!box)return;const rows=[];let rd=null;try{rd=await dir.getDirectoryHandle('receipts',{create:true})}catch{}
+  for(const n of t.rc){let f=null;try{f=await (await rd.getFileHandle(n)).getFile()}catch{}
+    const del=`<button class="ghost sm" data-act="rcDel" data-rc="${esc(n)}">${confirmKey==='rc:'+n?(f?'Click again to delete the file':'Click again to remove'):(f?'Delete':'Remove')}</button>`;
+    rows.push(f?`<div class="pf"><div><b>${esc(n)}</b><span>${Math.max(1,Math.round(f.size/1024))} KB · in your receipts folder</span></div><div class="row"><button class="ghost sm" data-act="rcOpen" data-rc="${esc(n)}">Open</button>${del}</div></div>`
+      :`<div class="pf err"><div><b>${esc(n)}</b><span>Not found in your receipts folder</span></div>${del}</div>`)}
   if(modal&&modal.id===t.id&&$('#rcList'))$('#rcList').innerHTML=rows.join('');
 }
 async function addReceipts(files){
   const t=byId(modal.id);if(!t)return;
-  for(const f of files){const id=uid('rc');try{await idb.put('receipts',id,{name:f.name,type:f.type,blob:f});t.rc.push(id)}catch{toast('Couldn’t store that receipt.')}}
+  if(!dir){toast(demo?'Leave sample data to attach receipts.':'Open your books folder first.');return}
+  try{const rd=await dir.getDirectoryHandle('receipts',{create:true});for(const f of files){const n=rcName(t,f.name);await writeFile(rd,n,f);t.rc.push(n)}}catch{toast('Couldn’t save that receipt to your folder.')}
   persist();render();renderModal();
 }
 function saveNew(){
@@ -662,9 +764,9 @@ function download(name,data,type){const b=data instanceof Blob?data:new Blob([da
 const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function repCSV(r){const out=[[r.title+' · '+r.sub]];for(const s of r.sections){out.push([]);if(s.h)out.push([s.h]);out.push(s.cols);s.rows.forEach(x=>out.push(x));if(s.foot)out.push(s.foot)}if(r.net)out.push([],[r.net[0],{m:r.net[1]}]);return toCSV(out)}
 function txCSV(list){
-  const rows=[['Date','Account','Account type','Payee','Bank description','Amount','Label','Category','Category group','Tax line (reference)','Tags','Memo','Flagged','Accountant note','Receipts','Split part']];
+  const rows=[['Date','Account','Account type','Payee','Bank description','Amount','Label','Category','Category group','Tax line (reference)','Tags','Memo','Flagged','Accountant note','Receipts','Split part','Repeats']];
   for(const t of list.slice().sort((a,b)=>-byDate(a,b))){const a=acct(t.a)||{};const L=lines(t);
-    L.forEach((l,i)=>{const c=cat(l.cat);rows.push([t.d,a.name||'',a.kind||'',t.payee,t.desc,{m:l.amt},l.use?USE[l.use]:'Not sorted',c?c.name:'',c?GROUPS[c.group]:'',c?c.line:'',(t.tags||[]).join(', '),[t.memo,l.memo].filter(Boolean).join(' / '),t.flag?'Yes':'',t.flagNote,t.rc.length||'',L.length>1?`${i+1} of ${L.length}`:''])})}
+    L.forEach((l,i)=>{const c=cat(l.cat);rows.push([t.d,a.name||'',a.kind||'',t.payee,t.desc,{m:l.amt},l.use?USE[l.use]:'Not sorted',c?c.name:'',c?GROUPS[c.group]:'',c?c.line:'',(t.tags||[]).join(', '),[t.memo,l.memo].filter(Boolean).join(' / '),t.flag?'Yes':'',t.flagNote,t.rc.length||'',L.length>1?`${i+1} of ${L.length}`:'',recLabel(t)])})}
   return toCSV(rows);
 }
 function accountantPackage(){
@@ -675,21 +777,19 @@ function accountantPackage(){
   setTimeout(()=>download(`profit-and-loss-${tag}.csv`,pl),400);setTimeout(()=>download(`flagged-for-accountant-${tag}.csv`,fl),800);setTimeout(()=>download(`accountant-items-${tag}.csv`,ac),1200);
   toast('Downloading 4 files. If Chrome asks, allow multiple downloads.');
 }
-async function fullBackup(){
-  const rc=[];try{const keys=await idb.keys('receipts');for(const k of keys){const r=await idb.get('receipts',k);if(r&&r.blob)rc.push({id:k,name:r.name,type:r.type,data:await blobTo64(r.blob)})}}catch{}
-  download(`contractor-books-full-backup-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({...S,receipts:rc}),'application/json');
-}
-const blobTo64=b=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>res('');r.readAsDataURL(b)});
+const b64ToBlob=(d,type)=>{const bin=atob(d);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type})};
 async function replaceAll(o){
   if(demo)leaveDemo();
   S=normalize(o);
-  if(Array.isArray(o.receipts)){for(const r of o.receipts){try{const bin=atob(r.data);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);await idb.put('receipts',r.id,{name:r.name,type:r.type,blob:new Blob([u],{type:r.type})})}catch{}}}
+  if(Array.isArray(o.receipts)&&dir){try{const rd=await dir.getDirectoryHandle('receipts',{create:true});const map={};for(const r of o.receipts){try{const t={d:'receipt',payee:r.name};const n=rcName(t,r.name);await writeFile(rd,n,b64ToBlob(r.data,r.type));map[r.id]=n}catch{}}
+    for(const t of S.txns)t.rc=t.rc.map(x=>map[x]||x)}catch{}}
   confirmKey='';undo=null;year='';sel.clear();persist();render();
 }
 
 /* ---------- sample data ---------- */
 function sample(){
-  const y=String(new Date().getFullYear()),d=(m,dd)=>`${y}-${String(m).padStart(2,'0')}-${String(dd).padStart(2,'0')}`;
+  // Sample dates are shifted so the last sample month is this month (or last month early in the month).
+  const now=new Date(),off=now.getMonth()-(now.getDate()>=20?3:4),Y=now.getFullYear(),y=String(Y),d=(m,dd,yy)=>iso(new Date(yy||Y,m-1+off,dd));
   const raw=[['biz',d(1,3),'Zelle payment from NORTHWIND DESIGN LLC 20934',3200,'QUICKPAY_CREDIT','B','inc'],['biz',d(1,5),'ADOBE *CREATIVE CLD 800-833-6687 CA',-59.99,'DEBIT_CARD','B','soft'],
   ['biz',d(1,9),'SHELL OIL 57444 AUSTIN TX 01/09',-48.2,'DEBIT_CARD','B','car',1],['biz',d(1,12),'TARGET 00012345 AUSTIN TX',-86.41,'DEBIT_CARD','P','p_shop'],
   ['biz',d(1,15),'ORIG CO NAME:ACME ROBOTICS ORIG ID:1234567890 DESC DATE:011526 CO ENTRY DESCR:VENDOR PAY',4750,'ACH_CREDIT','B','inc'],
@@ -698,7 +798,11 @@ function sample(){
   ['biz',d(2,2),'COSTCO WHSE #0681 AUSTIN TX',-212.4,'DEBIT_CARD'],
   ['per',d(1,4),'HEB #123 AUSTIN TX',-142.88,'DEBIT_CARD','P','p_groc'],['per',d(1,7),'STAPLES 00123 AUSTIN TX',-64.3,'DEBIT_CARD','B','supplies'],
   ['per',d(1,10),'NETFLIX.COM',-15.49,'DEBIT_CARD'],['per',d(1,16),'Online Transfer from CHK ...1290 transaction#: 1234567',1500,'ACCT_XFER','T','',1],
-  ['per',d(1,19),'DELTA AIR 0062345678901 ATLANTA GA',-412.6,'DEBIT_CARD'],['per',d(1,24),'SPECTRUM INTERNET',-79.99,'ACH_DEBIT'],['per',d(1,30),'CHIPOTLE 2231 AUSTIN TX',-14.25,'DEBIT_CARD']];
+  ['per',d(1,19),'DELTA AIR 0062345678901 ATLANTA GA',-412.6,'DEBIT_CARD'],['per',d(1,24),'SPECTRUM INTERNET',-79.99,'ACH_DEBIT'],['per',d(1,30),'CHIPOTLE 2231 AUSTIN TX',-14.25,'DEBIT_CARD'],
+  ['biz',d(2,5),'ADOBE *CREATIVE CLD 800-833-6687 CA',-59.99,'DEBIT_CARD','B','soft'],['biz',d(3,5),'ADOBE *CREATIVE CLD 800-833-6687 CA',-59.99,'DEBIT_CARD','B','soft',1],['biz',d(4,6),'ADOBE *CREATIVE CLD 800-833-6687 CA',-59.99,'DEBIT_CARD','B','soft',1],
+  ['biz',d(2,18),'VERIZON WIRELESS PAYMENTS',-92.1,'ACH_DEBIT','B','phone',1],['biz',d(3,18),'VERIZON WIRELESS PAYMENTS',-94.35,'ACH_DEBIT','B','phone',1],
+  ['per',d(2,10),'NETFLIX.COM',-15.49,'DEBIT_CARD'],['per',d(3,10),'NETFLIX.COM',-17.99,'DEBIT_CARD'],
+  ['biz',d(3,2,Y-1),'GODADDY.COM 480-505-8855 AZ',-21.17,'DEBIT_CARD','B','soft'],['biz',d(3,2),'GODADDY.COM 480-505-8855 AZ',-21.17,'DEBIT_CARD','B','soft',1]];
   const s=fresh();s.txns=raw.map((r,i)=>({id:'s'+i,a:r[0],d:r[1],desc:r[2],amt:r[3],type:r[4],hint:'',payee:payeeOf(r[2]),use:r[5]||'',cat:r[6]||'',tags:[],memo:'',flag:false,flagNote:'',auto:!!r[7],splits:null,rc:[],manual:false})).sort(byDate);
   const c=s.txns.find(t=>t.id==='s9');c.splits=[{amt:-130,use:'B',cat:'supplies',memo:'Printer paper, toner'},{amt:-82.4,use:'P',cat:'p_groc',memo:''}];
   const v=s.txns.find(t=>t.id==='s6');v.flag=true;v.flagNote='Phone is used for both. How much can be business?';v.tags=['phone'];
@@ -710,10 +814,10 @@ function leaveDemo(){if(!demo)return;S=demo.S;year=demo.year;period=demo.period;
 /* ---------- actions ---------- */
 function act(a,el){
   const id=el.closest('[data-id]')?.dataset.id;
-  if(!['wipe','bulkP','delTx'].includes(a))confirmKey='';
+  if(!['wipe','bulkP','delTx','rcDel'].includes(a))confirmKey='';
   switch(a){
-  case 'import':if(demo)leaveDemo();openModal({kind:'imp',pending:[]});break;
-  case 'newTx':if(demo)leaveDemo();openModal({kind:'new',n:{d:new Date().toISOString().slice(0,10),a:S.accounts[0].id,desc:'',amt:'',dir:'out',use:'B',cat:''}});break;
+  case 'import':if(demo)leaveDemo();if(!dir){render();toast('Choose your books folder first.');break}openModal({kind:'imp',pending:[]});break;
+  case 'newTx':if(demo)leaveDemo();if(!dir){render();toast('Choose your books folder first.');break}openModal({kind:'new',n:{d:new Date().toISOString().slice(0,10),a:S.accounts[0].id,desc:'',amt:'',dir:'out',use:'B',cat:''}});break;
   case 'saveNew':saveNew();break;case 'impGo':doImport();break;case 'closeModal':closeModal();render();break;
   case 'edit':if(id)openModal({kind:'edit',id,draft:null});break;
   case 'flag':{const t=byId(id);if(t){undo={txns:snap([t])};t.flag=!t.flag;persist();render();if(t.flag)openModal({kind:'edit',id,draft:null})}break}
@@ -735,14 +839,14 @@ function act(a,el){
   case 'delAcct':S.accounts=S.accounts.filter(x=>x.id!==el.dataset.a);persist();render();break;
   case 'addCat':S.cats.push({id:uid('c'),name:'New category',group:el.dataset.g,line:''});persist();render();break;
   case 'delCat':S.cats=S.cats.filter(c=>c.id!==el.dataset.cid);persist();render();break;
-  case 'linkBackup':linkBackup();break;case 'reconnect':reconnectBackup();break;case 'fullBackup':fullBackup();break;
+  case 'pickFolder':pickFolder();break;case 'reopen':reopen();break;case 'forget':forgetFolder();break;
   case 'restore':$('#restoreFile').click();break;case 'cancelRestore':restoreData=null;render();break;
   case 'doRestore':{const o=restoreData;restoreData=null;replaceAll(o).then(()=>toast('Backup restored.'));break}
   case 'wipe':if(confirmKey!=='wipe'){confirmKey='wipe';render();break}
-    if(demo)leaveDemo();idb.clear('receipts').catch(()=>{});S=fresh();confirmKey='';undo=null;year='';sel.clear();persist();render();toast('All data deleted.');break;
-  case 'delTx':if(confirmKey!=='delTx'){confirmKey='delTx';renderModal();break}{const t=byId(modal.id);if(t){t.rc.forEach(r=>idb.del('receipts',r).catch(()=>{}));S.txns=S.txns.filter(x=>x!==t);sel.delete(t.id)}confirmKey='';undo=null;closeModal();persist();render();toast('Transaction deleted.');break}
-  case 'rcOpen':idb.get('receipts',el.dataset.rc).then(r=>{if(r&&r.blob){const u=URL.createObjectURL(r.blob);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000)}});break;
-  case 'rcDel':{const t=byId(modal.id);if(t){t.rc=t.rc.filter(x=>x!==el.dataset.rc);idb.del('receipts',el.dataset.rc).catch(()=>{});persist();render();renderModal()}break}
+    if(demo)leaveDemo();if(!dir)break;S=fresh();confirmKey='';undo=null;year='';sel.clear();persist();render();toast('Your books are empty. Earlier copies are still in the backups folder.');break;
+  case 'delTx':if(confirmKey!=='delTx'){confirmKey='delTx';renderModal();break}{const t=byId(modal.id);if(t){S.txns=S.txns.filter(x=>x!==t);sel.delete(t.id)}confirmKey='';undo=null;closeModal();persist();render();toast('Transaction deleted.');break}
+  case 'rcOpen':dir.getDirectoryHandle('receipts').then(d=>d.getFileHandle(el.dataset.rc)).then(h=>h.getFile()).then(f=>{const u=URL.createObjectURL(f);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000)}).catch(()=>toast('That receipt file isn’t in your receipts folder.'));break;
+  case 'rcDel':{const n=el.dataset.rc;if(confirmKey!=='rc:'+n){confirmKey='rc:'+n;renderModal();break}const t=byId(modal.id);confirmKey='';if(t){t.rc=t.rc.filter(x=>x!==n);dir.getDirectoryHandle('receipts').then(d=>d.removeEntry(n)).catch(()=>{});persist();render();renderModal()}break}
   case 'splStart':{const t=byId(modal.id);modal.draft=t.splits&&t.splits.length?JSON.parse(JSON.stringify(t.splits)):[{amt:t.amt,use:t.use||'B',cat:t.cat||'',memo:''},{amt:0,use:'P',cat:'',memo:''}];renderModal();break}
   case 'splAdd':{const t=byId(modal.id);const left=Math.round((t.amt-modal.draft.reduce((s,x)=>s+(+x.amt||0),0))*100)/100;modal.draft.push({amt:left,use:'P',cat:'',memo:''});renderModal();break}
   case 'splDel':modal.draft.splice(+el.dataset.i,1);renderModal();break;
@@ -797,6 +901,7 @@ document.addEventListener('change',e=>{
     if(el.dataset.r==='use'){const c=cat(r.cat);if(!c||!allowed(r.use,c.group))r.cat=''}persist();if(el.dataset.r==='use')render()}return}
   if(el.dataset.s!=null&&modal&&modal.draft){const s=modal.draft[+el.dataset.i];s[el.dataset.s]=el.dataset.s==='amt'?(parseFloat(el.value)||0):el.value;if(el.dataset.s==='use'){const c=cat(s.cat);if(!c||!allowed(s.use,c.group))s.cat=''}renderModal();return}
   if(el.dataset.e&&modal){const t=byId(modal.id);if(!t)return;const k=el.dataset.e;
+    if(k==='recur'){const rk=recKey(t);if(el.value)S.recur[rk]=el.value;else delete S.recur[rk];persist();render();renderModal();return}
     if(k==='flag'){t.flag=el.checked;persist();render();renderModal();if(t.flag){const n=$('[data-e=flagNote]');if(n)n.focus()}return}
     if(k==='tags')t.tags=splitTags(el.value);else if(k==='payee')t.payee=el.value.trim().slice(0,60)||payeeOf(t.desc);else t[k]=el.value.slice(0,500);
     persist();render();return}
@@ -812,9 +917,7 @@ $('#install').addEventListener('click',async()=>{if(!deferredPrompt)return;defer
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 async function boot(){
   render();
-  try{const o=await idb.get('kv','state');if(o&&Array.isArray(o.txns))S=normalize(o)}catch(e){storageErr=true}
-  try{bh=await idb.get('kv','backupHandle')||null;if(bh&&bh.queryPermission)bhOK=(await bh.queryPermission({mode:'readwrite'}))==='granted'}catch{bh=null}
-  try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch{}
+  if(!noFS){try{const h=await idb.get('kv','folder');if(h){dirName=h.name;if((await h.queryPermission({mode:'readwrite'}))==='granted'){await connect(h,false);return}pendingH=h}}catch{}}
   loaded=true;render();
 }
 boot();

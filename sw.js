@@ -1,5 +1,5 @@
 // Contractor Books service worker: lets the installed app open without internet.
-const CACHE = 'contractor-books-v1';
+const CACHE = 'contractor-books-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
