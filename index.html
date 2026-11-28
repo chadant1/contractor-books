@@ -55,7 +55,12 @@ textarea{padding:10px 12px;min-height:70px;width:100%;resize:vertical}
 .bulk select,.bulk input,.bulk button{background:var(--blk);color:var(--blk-ink);border-color:color-mix(in srgb,var(--blk-ink) 35%,transparent)}
 .list{display:grid;gap:10px}
 .tx{border:1.5px solid var(--line);border-left:6px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px}
-.tx.uB{border-left-color:var(--em)}.tx.uP{border-left-color:var(--pk-d)}.tx.uT{border-left-color:var(--mut)}
+.tx:focus-within{border-color:var(--blk)}
+.cpick{position:relative;flex:1 1 260px;max-width:440px}.cp-in{width:100%}
+.cp-list{position:absolute;z-index:6;left:0;right:0;top:calc(100% + 4px);background:var(--bg);border:1.5px solid var(--blk);border-radius:10px;max-height:300px;overflow:auto;box-shadow:0 10px 28px rgb(0 0 0/.2);padding:4px}
+.cp-opt{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer}
+.cp-opt span{font-size:12px;color:var(--mut);white-space:nowrap}.cp-opt.cur{font-weight:700}
+.cp-opt.on{background:var(--em);color:#fff}.cp-opt.on span{color:#fff}.cp-none{padding:8px 10px;color:var(--mut)}.tx.uB{border-left-color:var(--em)}.tx.uP{border-left-color:var(--pk-d)}.tx.uT{border-left-color:var(--mut)}
 .tx-top{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.tx time{font-weight:600;font-size:14px;white-space:nowrap}
 .chip{font-size:13px;padding:2px 8px;border-radius:6px;font-weight:600;white-space:nowrap}
 .chip.business,.chip.B{background:var(--em-bg);color:var(--em-d)}.chip.personal,.chip.P{background:var(--pk);color:var(--pk-d)}
@@ -124,6 +129,7 @@ textarea{padding:10px 12px;min-height:70px;width:100%;resize:vertical}
   <nav class="tabs" id="tabs"></nav>
   <main id="views"></main>
   <p class="small noprint" id="status" style="margin-top:24px"></p>
+  <p class="small noprint" style="margin-top:4px">App version 1.4 · Nov 28, 2026 · category search box</p>
 </div>
 <div id="modal" class="overlay" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
 <input type="file" id="restoreFile" accept=".json,application/json" hidden>
@@ -456,7 +462,7 @@ function card(t){
   <div class="tx-top"><time datetime="${t.d}">${fmtDate(t.d)}</time><span class="chip ${a?a.kind:''}">${esc(a?a.name:'Unknown account')}</span>${t.auto?'<span class="chip auto">auto-sorted</span>':''}${recChip(t)}${t.flag?'<span class="chip flag">Flagged</span>':''}${t.rc.length?'<span class="chip auto">Receipt</span>':''}<span class="amt ${t.amt>0?'in':''}">${money(t.amt,true)}</span></div>
   <div class="desc"><b>${esc(t.payee||t.desc)}</b>${showDesc?` <span class="hint">${esc(t.desc)}</span>`:''}${t.hint?` <span class="hint">· ${esc(t.hint)}</span>`:''}</div>
   ${sp?`<div class="ctl"><span class="small">Split into ${t.splits.length} parts${isDone(t)?'':', not finished'}.</span><button class="ghost sm" data-act="edit">Edit split</button></div>`
-  :`<div class="ctl">${seg(t)}${t.use==='B'||t.use==='P'?`<select data-f="cat" aria-label="Category">${catOptions(t.use,t.cat,t.amt)}</select>`:''}
+  :`<div class="ctl">${seg(t)}${t.use==='B'||t.use==='P'?catPicker(t):''}
   <button class="ghost sm${t.flag?' on-flag':''}" data-act="flag" aria-pressed="${t.flag}">${t.flag?'Flagged':'Flag for accountant'}</button><button class="ghost sm" data-act="edit">Details</button></div>`}
   </article>`;
 }
@@ -522,7 +528,7 @@ function vReview(R){
   if(sub==='need')bar=S.accounts.filter(a=>a.kind==='personal').map(a=>{const n=list.filter(t=>t.a===a.id&&!(t.splits&&t.splits.length)).length;if(!n)return '';const k='bulkP:'+a.id;
     return `<button class="ghost sm" data-act="bulkP" data-a="${esc(a.id)}">${confirmKey===k?`Sure? Mark ${n} as Personal`:`Mark the other ${n} in ${esc(a.name)} as Personal`}</button>`}).join('');
   else if(list.length)bar=`<button class="ghost sm" data-act="confirmAuto">They all look right</button>`;
-  const tip=sub==='need'?'Pick Business, Personal or Transfer. Business items need a category. For personal items a category is optional: pick one from the list that appears, or move on.':'Sorted by your rules or detected as transfers. Click a label to confirm or change it.';
+  const tip=sub==='need'?'Pick Business, Personal or Transfer and the category box opens: type a few letters, then press Enter (or click a category). Nothing is saved until you do. Personal categories are optional: Esc skips. Keyboard: Tab to a card, then B, P or T to label it, F to flag, D for details, ↓ and ↑ to move between cards.':'Sorted by your rules or detected as transfers. Click a label to confirm or change it.';
   const body=list.length?`<div class="list">${list.slice(0,shown).map(card).join('')}</div>${more(list.length)}`
     :`<div class="box"><h2>${sub==='need'?`All caught up for ${periodLabel()}`:'Nothing auto-sorted to check'}</h2><p style="margin:0">${sub==='need'?'Every transaction in this period has a label.':'Anything sorted by your rules shows up here until you confirm it.'}</p>${sub==='need'?'<div class="row" style="margin-top:12px"><button class="primary" data-view="rep">See reports</button></div>':''}</div>`;
   return `<div class="subtabs"><button data-sub="need" class="${sub==='need'?'on':''}">Needs a decision<span class="cnt">${R.need}</span></button><button data-sub="auto" class="${sub==='auto'?'on':''}">Auto-sorted, check these<span class="cnt">${R.auto}</span></button></div>
@@ -542,8 +548,9 @@ function txList(){
   const l=txFiltered();const sum=l.reduce((s,t)=>s+t.amt,0);
   const vis=l.slice(0,shown);const allSel=vis.length&&vis.every(t=>sel.has(t.id));
   const bulkBar=sel.size?`<div class="bar bulk"><b>${sel.size} selected</b>
-    <select data-b="use" aria-label="Set label"><option value="">Set label…</option>${Object.entries(USE).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
-    <select data-b="cat" aria-label="Set category"><option value="">Set category…</option>${Object.keys(GROUPS).map(g=>`<optgroup label="${esc(GROUPS[g])}">${S.cats.filter(c=>c.group===g).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>`).join('')}</select>
+    <select id="bulkUse" aria-label="Set label"><option value="">Set label…</option>${Object.entries(USE).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+    <select id="bulkCat" aria-label="Set category"><option value="">Set category…</option>${Object.keys(GROUPS).map(g=>`<optgroup label="${esc(GROUPS[g])}">${S.cats.filter(c=>c.group===g).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</optgroup>`).join('')}</select>
+    <button class="sm" data-act="bulkApply">Apply</button>
     <input id="bulkTag" placeholder="Tag" aria-label="Tag to add" style="width:130px"><button class="sm" data-act="bulkTag">Add tag</button>
     <button class="sm" data-act="bulkFlag">Flag</button><button class="sm" data-act="bulkUnflag">Unflag</button><button class="sm" data-act="selNone">Clear selection</button></div>`:'';
   return `${bulkBar}<p class="small" style="margin:0 0 10px">${plural(l.length,'transaction')} · net ${money(sum,true)} · <button class="link" data-act="exportList">Export these to CSV</button></p>
@@ -737,7 +744,7 @@ function renderModal(){
   <div class="meta"><div class="row" style="justify-content:space-between"><span><b>${fmtLong(t.d)}</b> · ${esc(a?a.name:'Unknown account')}${t.manual?' · added by hand':''}</span><span class="amt ${t.amt>0?'in':''}" style="font-size:20px">${money(t.amt,true)}</span></div><div class="small" style="overflow-wrap:anywhere">${esc(t.desc)}${t.hint?' · Chase category: '+esc(t.hint):''}</div></div>
   <label class="fld"><span>Payee</span><input data-e="payee" value="${esc(t.payee)}"></label>
   ${t.splits&&t.splits.length&&!sp?`<div class="small">${t.splits.map(s=>`${money(s.amt)} · ${USE[s.use]||'Not sorted'}${cat(s.cat)?' · '+esc(cat(s.cat).name):''}${s.memo?' · '+esc(s.memo):''}`).join('<br>')}</div>`:''}
-  ${!(t.splits&&t.splits.length)&&!sp?`<div class="fld"><span>Label</span>${seg(t)}</div>${t.use==='B'||t.use==='P'?`<label class="fld"><span>Category</span><select data-f="cat">${catOptions(t.use,t.cat,t.amt)}</select></label>`:''}`:''}
+  ${!(t.splits&&t.splits.length)&&!sp?`<div class="fld"><span>Label</span>${seg(t)}</div>${t.use==='B'||t.use==='P'?`<div class="fld"><span>Category</span>${catPicker(t)}</div>`:''}`:''}
   ${splitHTML}
   ${(()=>{const k=recKey(t),info=REC.get(k),ov=S.recur[k]||'';return `<label class="fld"><span>Repeats</span><select data-e="recur"><option value=""${ov?'':' selected'}>Detect automatically${ov?'':info?` (now: ${FREQ[info.freq].label.toLowerCase()})`:' (now: not recurring)'}</option><option value="none"${ov==='none'?' selected':''}>Not recurring</option>${Object.entries(FREQ).map(([f,F])=>`<option value="${f}"${ov===f?' selected':''}>${F.label}</option>`).join('')}</select><span class="small" style="font-weight:400">Applies to every ${esc(t.payee||'similar')} ${t.amt<0?'charge':'deposit'} in this account.${info?` Next expected ${fmtLong(info.next)}.`:''}</span></label>`})()}
   <label class="fld"><span>Tags <span class="small">(comma separated, e.g. client-acme, conference)</span></span><input data-e="tags" value="${esc((t.tags||[]).join(', '))}"></label>
@@ -842,6 +849,12 @@ function act(a,el){
   case 'bulkP':{const aid=el.dataset.a,k='bulkP:'+aid;if(confirmKey!==k){confirmKey=k;render();break}
     const l=S.txns.filter(t=>inPeriod(t.d)&&t.a===aid&&!isDone(t)&&!(t.splits&&t.splits.length));bulk(l,t=>{t.use='P';const c=cat(t.cat);if(!c||!allowed('P',c.group))t.cat='';t.auto=false},`Marked ${plural(l.length,'transaction')} as Personal.`);break}
   case 'confirmAuto':{const l=S.txns.filter(t=>inPeriod(t.d)&&isDone(t)&&t.auto);bulk(l,t=>{t.auto=false},`Confirmed ${plural(l.length,'transaction')}.`);break}
+  case 'bulkApply':{const u=$('#bulkUse').value,cid=$('#bulkCat').value;if(!u&&!cid){toast('Choose a label or a category first.');break}
+    const l=[...sel].map(byId).filter(t=>t&&!(t.splits&&t.splits.length)),c=cat(cid);
+    const ok=l.filter(t=>!c||allowed(u||t.use||(c.group==='personal'?'P':'B'),c.group));
+    if(!ok.length){toast(c?`“${c.name}” doesn’t fit the label on the selected transactions. Pick a label too, or change their label first.`:'Nothing to change.');break}
+    bulk(ok,t=>{if(u)t.use=u;else if(c&&!t.use)t.use=c.group==='personal'?'P':'B';const cc=cat(t.cat);if(!cc||!allowed(t.use,cc.group))t.cat='';if(c)t.cat=cid;t.auto=false},
+      `Updated ${plural(ok.length,'transaction')}${ok.length<l.length?` (${l.length-ok.length} skipped: that category doesn’t fit their label)`:''}.`);break}
   case 'bulkTag':{const g=splitTags($('#bulkTag').value);if(!g.length){toast('Type a tag first.');break}const l=[...sel].map(byId).filter(Boolean);bulk(l,t=>{t.tags=uniq([...(t.tags||[]),...g])},`Tagged ${plural(l.length,'transaction')}.`);break}
   case 'bulkFlag':case 'bulkUnflag':{const l=[...sel].map(byId).filter(Boolean);bulk(l,t=>{t.flag=a==='bulkFlag'},`${a==='bulkFlag'?'Flagged':'Unflagged'} ${plural(l.length,'transaction')}.`);break}
   case 'selNone':sel.clear();render();break;
@@ -877,20 +890,106 @@ function act(a,el){
   }
 }
 document.addEventListener('click',e=>{
+  const cpo=e.target.closest('.cp-opt');if(cpo){if(cp)cpCommit(+cpo.dataset.cpi);return}
   if(e.target.id==='modal'){closeModal();render();return}
   if(e.target.matches('input[type=checkbox],label.tog,label.tog *'))return;
-  const u=e.target.closest('button[data-u]');if(u){const r=u.closest('[data-id]');if(r)decide(r.dataset.id,{use:u.dataset.u});return}
+  const u=e.target.closest('button[data-u]');if(u){const r=u.closest('[data-id]');if(r)labelWithFocus(r.dataset.id,u.dataset.u);return}
   const v=e.target.closest('[data-view]');if(v){view=v.dataset.view;shown=150;confirmKey='';render();scrollTo({top:0});return}
   const s=e.target.closest('[data-sub]');if(s){sub=s.dataset.sub;shown=150;render();return}
   const rs=e.target.closest('[data-rsub]');if(rs){rsub=rs.dataset.rsub;render();return}
   if(e.target.closest('select,input,textarea,label.btn'))return;
   const a=e.target.closest('[data-act]');if(a)act(a.dataset.act,a);
 });
+/* ---------- keyboard flow in Review ----------
+   Picking a label opens the category list; picking a category moves on to the next card.
+   Keys on a card: B / P / T label it, F flags it, D opens details, ↓ / ↑ move between cards.
+   In the category box: type to filter, ↓ / ↑ to move, Enter or a click to choose, Esc to skip to the next card. */
+const cardsNow=()=>[...document.querySelectorAll('#views .tx')];
+function openCat(inp){if(inp)inp.focus()}
+function focusCardAt(i){const c=cardsNow();if(!c.length)return;const card=c[Math.max(0,Math.min(i,c.length-1))];const b=card.querySelector('button[data-u]')||card.querySelector('button');if(b){b.focus();card.scrollIntoView({block:'nearest'})}}
+function focusNext(nid,idx){const c=cardsNow(),i=c.findIndex(x=>x.dataset.id===nid);focusCardAt(i>=0?i:idx)}
+const nextOf=id=>{const c=cardsNow(),i=c.findIndex(x=>x.dataset.id===id);return[c[i+1]?c[i+1].dataset.id:null,i]};
+function labelWithFocus(id,use){
+  const inModal=!!modal,[nid,idx]=nextOf(id);
+  decide(id,{use});
+  if(inModal){if(use!=='T')openCat($('#sheet [data-cpin]'));return}
+  if(view!=='review')return;
+  const card=cardsNow().find(c=>c.dataset.id===id),inp=card&&card.querySelector('[data-cpin]');
+  if(inp)openCat(inp);else focusNext(nid,idx);
+}
+function catWithFocus(id,val){
+  const inReview=!modal&&view==='review',[nid,idx]=nextOf(id);
+  decide(id,{cat:val});
+  if(inReview)focusNext(nid,idx);
+}
+/* ---------- category search box ----------
+   Typing only filters the list. Nothing is saved until you press Enter or click a category,
+   so a stray letter can never pick one for you. */
+let cp=null;
+function catPicker(t){const c=cat(t.cat);
+  return `<div class="cpick"><input class="cp-in" data-cpin="1" value="${esc(c?c.name:'')}" placeholder="${t.use==='B'?'Type to find a category…':'Category (optional)…'}" aria-label="Category" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" spellcheck="false"><div class="cp-list" role="listbox" hidden></div></div>`}
+function cpItems(t){
+  const gs=t.use==='B'?(t.amt>0?['income','expense','other']:['expense','income','other']):['personal','other'];
+  const short={income:'Income',expense:'Business expense',other:'For accountant',personal:'Personal'};
+  return [...(t.use==='P'?[{id:'',name:'No category',g:''}]:[]),...gs.flatMap(g=>S.cats.filter(c=>c.group===g).map(c=>({id:c.id,name:c.name,g:short[g]})))];
+}
+function cpFilter(){
+  const q=cp.el.value.trim().toLowerCase();
+  if(!q||q===(cat(cp.cur)||{name:''}).name.toLowerCase()){cp.items=cp.all;cp.hi=Math.max(0,cp.all.findIndex(i=>i.id===cp.cur&&cp.cur));return}
+  const sc=it=>{const n=it.name.toLowerCase();return n.startsWith(q)?0:n.split(/[\s&(),/-]+/).some(w=>w.startsWith(q))?1:n.includes(q)?2:9};
+  cp.items=cp.all.map((it,i)=>[sc(it),i,it]).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);cp.hi=0;
+}
+function cpRender(){
+  if(!cp)return;const list=cp.el.parentElement.querySelector('.cp-list');
+  list.innerHTML=cp.items.length?cp.items.map((it,i)=>`<div class="cp-opt${i===cp.hi?' on':''}${it.id===cp.cur&&cp.cur?' cur':''}" role="option" data-cpi="${i}" aria-selected="${i===cp.hi}">${esc(it.name)}<span>${esc(it.g)}</span></div>`).join(''):'<div class="cp-none">No category matches. Add one in Settings.</div>';
+  list.hidden=false;cp.el.setAttribute('aria-expanded','true');
+  const on=list.querySelector('.on');if(on)on.scrollIntoView({block:'nearest'});
+}
+function cpOpen(el){
+  const host=el.closest('[data-id]'),t=host&&byId(host.dataset.id);if(!t)return;
+  if(cp&&cp.el!==el)cpClose(true);
+  cp={el,id:t.id,cur:t.cat,all:cpItems(t),items:[],hi:0};cpFilter();cpRender();el.select();
+}
+function cpClose(restore){
+  if(!cp)return;const {el,cur}=cp;cp=null;
+  const list=el.parentElement&&el.parentElement.querySelector('.cp-list');if(list)list.hidden=true;
+  el.setAttribute('aria-expanded','false');if(restore){const c=cat(cur);el.value=c?c.name:''}
+}
+function cpCommit(i){
+  if(!cp)return;const it=cp.items[i];if(!it)return;const id=cp.id;cpClose(false);
+  catWithFocus(id,it.id);
+  if(modal){const inp=$('#sheet [data-cpin]');if(inp)inp.blur()}
+}
+document.addEventListener('focusin',e=>{if(e.target.dataset&&e.target.dataset.cpin)cpOpen(e.target)});
+document.addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.cpin)setTimeout(()=>{if(cp&&cp.el===e.target&&document.activeElement!==e.target)cpClose(true)},0)});
+// Keep focus in the box while clicking the list; the choice is saved on the click itself.
+document.addEventListener('mousedown',e=>{if(e.target.closest('.cp-list'))e.preventDefault()});
 document.addEventListener('keydown',e=>{
+  const tg=e.target,tag=tg&&tg.tagName;
+  if(tg&&tg.dataset&&tg.dataset.cpin){
+    if(!cp)cpOpen(tg);
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(cp.items.length){cp.hi=(cp.hi+(e.key==='ArrowDown'?1:-1)+cp.items.length)%cp.items.length;cpRender()}return}
+    if(e.key==='Enter'){e.preventDefault();cpCommit(cp.hi);return}
+    if(e.key==='Escape'){e.preventDefault();cpClose(true);
+      if(modal)tg.blur();else{const card=tg.closest('#views .tx');if(card)focusCardAt(cardsNow().indexOf(card)+1)}
+      return}
+    if(e.key==='Tab')cpClose(true);
+    return;
+  }
+  if(!modal&&view==='review'&&tag!=='INPUT'&&tag!=='TEXTAREA'&&tag!=='SELECT'&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&tg.closest){
+    const card=tg.closest('#views .tx');
+    if(card){const k=e.key.toLowerCase();
+      if(k==='b'||k==='p'||k==='t'){e.preventDefault();labelWithFocus(card.dataset.id,k.toUpperCase());return}
+      if(k==='f'){e.preventDefault();act('flag',card.querySelector('[data-act=flag]')||card);return}
+      if(k==='d'){e.preventDefault();act('edit',card);return}
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();focusCardAt(cardsNow().indexOf(card)+(e.key==='ArrowDown'?1:-1));return}
+    }
+  }
   if(e.key==='Escape'&&modal){closeModal();render();return}
   if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('rg-row')){e.preventDefault();act('edit',e.target)}
 });
 document.addEventListener('input',e=>{const el=e.target;
+  if(el.dataset.cpin){if(!cp)cpOpen(el);cpFilter();cpRender();return}
   if(el.id==='q'){q=el.value.trim().toLowerCase();shown=150;$('#list').innerHTML=txList();return}
   if(el.dataset.n!=null&&modal&&modal.kind==='new'){modal.n[el.dataset.n]=el.value}
 });
@@ -906,10 +1005,6 @@ document.addEventListener('change',e=>{
   if(id==='fF'){fF=el.checked;shown=150;$('#list').innerHTML=txList();return}
   if(id==='selAll'){const vis=txFiltered().slice(0,shown);vis.forEach(t=>el.checked?sel.add(t.id):sel.delete(t.id));$('#list').innerHTML=txList();return}
   if(el.dataset.sel){el.checked?sel.add(el.dataset.sel):sel.delete(el.dataset.sel);$('#list').innerHTML=txList();return}
-  if(el.dataset.b){const v=el.value;if(!v)return;const l=[...sel].map(byId).filter(t=>t&&!(t.splits&&t.splits.length));
-    if(el.dataset.b==='use')bulk(l,t=>{t.use=v;const c=cat(t.cat);if(!c||!allowed(v,c.group))t.cat='';t.auto=false},`Set ${plural(l.length,'transaction')} to ${USE[v]}.`);
-    else{const c=cat(v);const ok=l.filter(t=>allowed(t.use||(c.group==='personal'?'P':'B'),c.group));bulk(ok,t=>{if(!t.use)t.use=c.group==='personal'?'P':'B';t.cat=v;t.auto=false},`Set category on ${plural(ok.length,'transaction')}.`)}
-    return}
   if(el.dataset.pi!=null){modal.pending[+el.dataset.pi].acct=el.value;return}
   if(el.dataset.n!=null&&modal&&modal.kind==='new'){modal.n[el.dataset.n]=el.value;if(el.dataset.n==='use'||el.dataset.n==='dir'){if(el.dataset.n==='use')modal.n.cat='';renderModal()}return}
   if(el.dataset.acc){const a=acct(el.dataset.a);if(a){let v=el.value.trim();if(el.dataset.acc==='last4')v=v.replace(/\D/g,'').slice(0,4);if(el.dataset.acc==='name')v=v.slice(0,60)||'Account';a[el.dataset.acc]=v;persist();render()}return}
@@ -922,7 +1017,7 @@ document.addEventListener('change',e=>{
     if(k==='flag'){t.flag=el.checked;persist();render();renderModal();if(t.flag){const n=$('[data-e=flagNote]');if(n)n.focus()}return}
     if(k==='tags')t.tags=splitTags(el.value);else if(k==='payee')t.payee=el.value.trim().slice(0,60)||payeeOf(t.desc);else t[k]=el.value.slice(0,500);
     persist();render();return}
-  const f=el.dataset.f,row=el.closest('[data-id]');if(f==='cat'&&row)decide(row.dataset.id,{cat:el.value});
+  const f=el.dataset.f,row=el.closest('[data-id]');if(f==='cat'&&row)catWithFocus(row.dataset.id,el.value);
 });
 let toastT;
 function toast(msg,withUndo){const el=$('#toast');el.innerHTML=`<span>${esc(msg)}</span>${withUndo&&undo?'<button data-act="undo">Undo</button>':''}`;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true},7000)}
