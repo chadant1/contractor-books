@@ -131,7 +131,7 @@ textarea{padding:10px 12px;min-height:70px;width:100%;resize:vertical}
   <nav class="tabs" id="tabs"></nav>
   <main id="views"></main>
   <p class="small noprint" id="status" style="margin-top:24px"></p>
-  <p class="small noprint" style="margin-top:4px">App version 1.5 · Nov 28, 2026 · clickable reports, Accounts report</p>
+  <p class="small noprint" style="margin-top:4px">App version 1.6 · Nov 30, 2026 · profit & loss by account</p>
 </div>
 <div id="modal" class="overlay" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheet"></div></div>
 <input type="file" id="restoreFile" accept=".json,application/json" hidden>
@@ -166,7 +166,7 @@ const fresh=()=>({v:2,accounts:DEF_ACCTS(),cats:DEF_CATS.map(([id,name,group,lin
 
 /* ---------- state ---------- */
 let S=fresh(),catMap=new Map(),loaded=false,demo=null;
-let view='review',sub='need',rsub='pl',year='',period='Y',q='',fA='',fU='',fC='',fT='',fF=false,shown=150;
+let rAcct='',view='review',sub='need',rsub='pl',year='',period='Y',q='',fA='',fU='',fC='',fT='',fF=false,shown=150;
 let keepId=null,sel=new Set(),modal=null,undo=null,confirmKey='',restoreData=null,deferredPrompt=null;
 let lastSaved=null,saveErr=false;
 // Categories are kept in alphabetical order (A to Z, ignoring capitals), with "Other…" ones last.
@@ -611,12 +611,31 @@ function report(){
   const need=S.txns.filter(t=>per(t)&&!isDone(t)).length;
   const note=need?`${plural(need,'transaction')} in this period aren’t sorted yet and are left out.`:'';
   if(rsub==='pl'){
-    const biz=L.filter(l=>l.use==='B'&&cat(l.cat));
+    // Profit & loss for one account, or all accounts combined (rAcct = '').
+    const AC=rAcct&&acct(rAcct)?{a:rAcct}:{},inA=t=>!AC.a||t.a===AC.a,T=S.txns.filter(t=>per(t)&&inA(t)),LA=L.filter(l=>inA(l.t));
+    const biz=LA.filter(l=>l.use==='B'&&cat(l.cat));
     const inc=sumBy(biz.filter(l=>cat(l.cat).group==='income'),l=>l.cat,l=>l.amt),exp=sumBy(biz.filter(l=>cat(l.cat).group==='expense'),l=>l.cat,l=>-l.amt);
-    const rows=(m)=>S.cats.filter(c=>m.has(c.id)).map(c=>D([c.name,c.line,m.get(c.id).n,M(m.get(c.id).v)],{use:'B',cat:c.id}));
+    const rows=(m)=>S.cats.filter(c=>m.has(c.id)).map(c=>D([c.name,c.line,m.get(c.id).n,M(m.get(c.id).v)],{...AC,use:'B',cat:c.id}));
     const ti=[...inc.values()].reduce((s,e)=>s+e.v,0),te=[...exp.values()].reduce((s,e)=>s+e.v,0);
-    return{title:'Profit & loss',sub:title,note,need,sections:[{h:'Income',cols:['Category','Tax line (reference)','Count','Amount'],rows:rows(inc),foot:D(['Total income','','',M(ti)],{use:'B',group:'income'})},
-      {h:'Expenses (full amounts)',cols:['Category','Tax line (reference)','Count','Amount'],rows:rows(exp),foot:D(['Total expenses','','',M(te)],{use:'B',group:'expense'})}],net:['Income minus expenses',ti-te]};
+    const pl=LA.filter(l=>l.use==='P'&&!(cat(l.cat)&&cat(l.cat).group==='other')),pm=sumBy(pl,l=>cat(l.cat)?l.cat:'_',l=>-l.amt);
+    const ol=LA.filter(l=>cat(l.cat)&&cat(l.cat).group==='other'),om=sumBy(ol,l=>l.cat,l=>-l.amt);
+    const tp=[...pm.values()].reduce((s,e)=>s+e.v,0),to=[...om.values()].reduce((s,e)=>s+e.v,0);
+    const xin=LA.filter(l=>l.use==='T'&&l.amt>0).reduce((s,l)=>s+l.amt,0),xout=-LA.filter(l=>l.use==='T'&&l.amt<0).reduce((s,l)=>s+l.amt,0);
+    const uns=T.filter(t=>!isDone(t)),un=uns.reduce((s,t)=>s+t.amt,0),net=T.reduce((s,t)=>s+t.amt,0);
+    const where=AC.a?acct(AC.a).name:'all accounts combined';
+    const sections=[{h:'Business income',cols:['Category','Tax line (reference)','Count','Amount'],rows:rows(inc),foot:D(['Total business income','','',M(ti)],{...AC,use:'B',group:'income'})},
+      {h:'Business expenses (full amounts)',cols:['Category','Tax line (reference)','Count','Amount'],rows:rows(exp),foot:D(['Total business expenses','','',M(te)],{...AC,use:'B',group:'expense'})},
+      {h:'Business profit',cols:['','','','Amount'],rows:[],foot:D(['Business income minus business expenses','','',M(ti-te)],{...AC,use:'B',bizPL:true})}];
+    if(pm.size)sections.push({h:'Personal spending',cols:['Category','','Count','Amount'],rows:[...pm.entries()].sort((x,y)=>y[1].v-x[1].v).map(([k,e])=>D([k==='_'?'No category':cat(k).name,'',e.n,M(e.v)],{...AC,use:'P',notGroup:'other',cat:k})),
+      foot:D(['Total personal spending (refunds and deposits reduce it)','','',M(tp)],{...AC,use:'P',notGroup:'other',title:'Personal spending'})});
+    if(om.size)sections.push({h:'For your accountant (taxes, insurance, retirement)',cols:['Item','','Count','Amount'],rows:S.cats.filter(c=>om.has(c.id)).map(c=>D([c.name,'',om.get(c.id).n,M(om.get(c.id).v)],{...AC,cat:c.id})),
+      foot:D(['Total','','',M(to)],{...AC,group:'other'})});
+    const sum=[D(['Business profit',M(ti-te)],{...AC,use:'B',bizPL:true}),D(['Personal spending',M(-tp)],{...AC,use:'P',notGroup:'other'}),...(om.size?[D(['For your accountant',M(-to)],{...AC,group:'other'})]:[])];
+    if(xin||xout)sum.push(D(['Transfers in minus transfers out',M(xin-xout)],{...AC,use:'T'}));
+    if(uns.length)sum.push(D([`Not sorted yet (${uns.length})`,M(un)],{...AC,unsorted:true}));
+    sections.push({h:'Everything together',cols:['','Amount'],rows:sum,foot:D([`Net change, ${where}`,M(net)],{...AC,title:'All money in and out'})});
+    return{title:'Profit & loss',sub:(AC.a?acct(AC.a).name+' · ':'All accounts · ')+title,note:(AC.a?`Only money that went through ${where}. `:'Every account added together. ')+'Business profit uses business items only. “Everything together” adds personal spending, accountant items and transfers, so its net change should match how much the Chase balance'+(AC.a?'':'s')+' went up or down over the period.',
+      need:uns.length,sections,net:null};
   }
   if(rsub==='bank'){
     const T=S.txns.filter(per),A=S.accounts,val=sp=>specTotal(sp,T),cols=['',...A.map(a=>a.name),'All accounts'];
@@ -726,7 +745,9 @@ function vRep(){
   if(!S.txns.length)return emptyState();
   const subs=[['pl','Profit & loss'],['bank','Accounts'],['month','By month'],['payee','Clients & vendors'],['tag','By tag'],['flag','Flagged'],['rec','Recurring'],['acct','For your accountant'],['pers','Personal spending'],['pmonth','Personal by month']];
   const r=report();
-  return `<div class="subtabs">${subs.map(([k,l])=>`<button data-rsub="${k}" class="${rsub===k?'on':''}">${l}</button>`).join('')}</div>
+  if(rAcct&&!acct(rAcct))rAcct='';
+  const chips=rsub==='pl'?`<div class="subtabs noprint" role="group" aria-label="Which account"><span class="small" style="align-self:center;font-weight:600">Account:</span>${[['','All accounts combined'],...S.accounts.map(a=>[a.id,a.name])].map(([k,l])=>`<button class="sm${rAcct===k?' on':''}" data-racct="${esc(k)}">${esc(l)}</button>`).join('')}</div>`:'';
+  return `<div class="subtabs">${subs.map(([k,l])=>`<button data-rsub="${k}" class="${rsub===k?'on':''}">${l}</button>`).join('')}</div>${chips}
   <div class="bar"><h2 style="margin:0 auto 0 0">${esc(r.title)} · ${esc(r.sub)}</h2><button class="ghost sm" data-act="repCSV">Download CSV</button><button class="ghost sm" data-act="print">Print or save as PDF</button><button class="primary sm" data-act="package">Accountant package</button></div>
   ${repHTML(r)}`;
 }
@@ -875,7 +896,7 @@ function accountantPackage(){
   const keep=rsub;const per=S.txns.filter(t=>inPeriod(t.d));const tag=slug(periodLabel());
   const bizList=per.filter(t=>t.flag||lines(t).some(l=>l.use==='B'||(cat(l.cat)&&cat(l.cat).group==='other')));
   download(`business-transactions-${tag}.csv`,txCSV(bizList));
-  rsub='pl';const pl=repCSV(report());rsub='flag';const fl=repCSV(report());rsub='acct';const ac=repCSV(report());rsub=keep;
+  const keepA=rAcct;rAcct='';rsub='pl';const pl=repCSV(report());rAcct=keepA;rsub='flag';const fl=repCSV(report());rsub='acct';const ac=repCSV(report());rsub=keep;
   setTimeout(()=>download(`profit-and-loss-${tag}.csv`,pl),400);setTimeout(()=>download(`flagged-for-accountant-${tag}.csv`,fl),800);setTimeout(()=>download(`accountant-items-${tag}.csv`,ac),1200);
   toast('Downloading 4 files. If Chrome asks, allow multiple downloads.');
 }
@@ -979,6 +1000,7 @@ document.addEventListener('click',e=>{
   const v=e.target.closest('[data-view]');if(v){view=v.dataset.view;shown=150;confirmKey='';render();scrollTo({top:0});return}
   const s=e.target.closest('[data-sub]');if(s){sub=s.dataset.sub;shown=150;render();return}
   const rs=e.target.closest('[data-rsub]');if(rs){rsub=rs.dataset.rsub;render();return}
+  const ra=e.target.closest('[data-racct]');if(ra){rAcct=ra.dataset.racct;render();return}
   if(e.target.closest('select,input,textarea,label.btn'))return;
   const a=e.target.closest('[data-act]');if(a)act(a.dataset.act,a);
 });
